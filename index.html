@@ -731,13 +731,373 @@
     *{ transition:none !important; animation:none !important; }
   }
 
+
+  /* ============================================================
+     CONVERTER — guided "upload → match → review" flow
+     ============================================================ */
+  #tab-clean [hidden]{ display:none !important; }
+  .cv-source{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; }
+  .cv-src{
+    display:flex; align-items:center; gap:13px; text-align:left; cursor:pointer;
+    border:none; background:var(--surface); border-radius:var(--r-md); padding:14px 16px;
+    font-family:var(--sans); color:var(--text);
+    box-shadow:var(--shadow-sm), inset 0 0 0 1px var(--border);
+    transition:box-shadow .2s var(--ease), transform .2s var(--ease);
+  }
+  .cv-src:hover{ box-shadow:var(--shadow-md), inset 0 0 0 1px var(--border-strong); }
+  .cv-src:active{ transform:scale(.995); }
+  .cv-src-ic{
+    width:38px; height:38px; flex:none; border-radius:11px; display:grid; place-items:center;
+    background:var(--sunken); color:var(--text3); transition:background .2s, color .2s;
+  }
+  .cv-src-ic svg{ width:19px; height:19px; }
+  .cv-src b{ display:block; font-size:14px; font-weight:600; letter-spacing:-.01em; }
+  .cv-src span span{ display:block; font-size:12.5px; color:var(--text2); margin-top:1px; line-height:1.4; }
+  .cv-src.active{ box-shadow:var(--shadow-md), inset 0 0 0 2px var(--indigo); }
+  .cv-src.active .cv-src-ic{ background:var(--indigo-soft); color:var(--indigo); }
+
+  /* progress */
+  .cv-steps{ display:flex; gap:6px; flex-wrap:wrap; list-style:none; margin:0 0 14px; counter-reset:cvs; }
+  .cv-steps li{
+    counter-increment:cvs; display:flex; align-items:center; gap:8px; cursor:pointer;
+    font-size:13px; font-weight:500; color:var(--text3);
+    padding:5px 13px 5px 5px; border-radius:var(--r-pill); background:rgba(120,120,128,.08);
+    transition:background .2s, color .2s;
+  }
+  .cv-steps li::before{
+    content:counter(cvs); width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
+    background:var(--surface); font-size:11.5px; font-weight:700; color:var(--text3);
+    box-shadow:inset 0 0 0 1px var(--border);
+  }
+  .cv-steps li.on{ background:var(--surface); color:var(--text); box-shadow:var(--shadow-sm); }
+  .cv-steps li.on::before{ background:var(--indigo); color:#fff; box-shadow:none; }
+  .cv-steps li.done{ color:var(--teal); }
+  .cv-steps li.done::before{ content:'\2713'; background:var(--teal); color:#fff; box-shadow:none; }
+
+  /* step 1 — intake */
+  .cv-drop{
+    border:1.5px dashed rgba(0,0,0,.16); border-radius:var(--radius);
+    padding:36px 20px 32px; text-align:center; cursor:pointer;
+    background:linear-gradient(180deg,#FBFBFD,#FFFFFF);
+    transition:border-color .2s var(--ease), background .2s var(--ease), transform .2s var(--ease);
+  }
+  .cv-drop:hover{ border-color:rgba(94,92,230,.45); }
+  .cv-drop.over{ border-color:var(--indigo); background:var(--indigo-soft); transform:scale(1.005); }
+  .cv-drop.busy{ opacity:.6; pointer-events:none; }
+  .cv-drop-ic{
+    width:48px; height:48px; border-radius:15px; margin:0 auto 13px; display:grid; place-items:center;
+    background:var(--indigo-soft); color:var(--indigo);
+  }
+  .cv-drop-ic svg{ width:22px; height:22px; }
+  .cv-drop b{ display:block; font-size:16.5px; font-weight:600; letter-spacing:-.015em; color:var(--text); }
+  .cv-drop > span{ display:block; font-size:13px; color:var(--text3); margin-top:5px; }
+  .cv-drop u{ color:var(--indigo); text-decoration:none; font-weight:500; }
+  .cv-alt{ display:flex; justify-content:center; align-items:center; gap:10px; margin-top:12px; font-size:13px; }
+  .cv-sep{ color:var(--text3); }
+  .cv-link{
+    border:none; background:none; color:var(--indigo); cursor:pointer;
+    font-family:var(--sans); font-size:inherit; font-weight:500; padding:2px;
+  }
+  .cv-link:hover{ text-decoration:underline; text-underline-offset:2px; }
+  .cv-paste{ margin-top:12px; }
+  .cv-paste-act{ display:flex; justify-content:flex-end; margin-top:8px; }
+  .cv-what{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:18px; }
+  .cv-what > div{ background:var(--sunken); border-radius:var(--r-md); padding:11px 13px; }
+  .cv-what b{ display:block; font-size:12.5px; font-weight:600; }
+  .cv-what span{ display:block; font-size:12px; color:var(--text2); margin-top:2px; line-height:1.4; }
+
+  .cv-file-row{ display:flex; align-items:center; gap:12px; }
+  .cv-file-ic{
+    width:42px; height:42px; flex:none; border-radius:11px; display:grid; place-items:center;
+    background:#E5F4EA; color:#1E7B45; font-size:10px; font-weight:700; letter-spacing:.04em;
+  }
+  .cv-file-meta{ flex:1; min-width:0; }
+  .cv-file-meta b{ display:block; font-size:14.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cv-file-meta span{ display:block; font-size:12.5px; color:var(--text2); }
+  .cv-sheets{ display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
+  .cv-sheets:empty{ display:none; }
+  .cv-sheets-l{ font-size:12px; color:var(--text3); align-self:center; margin-right:4px; }
+  .cv-sheet{
+    border:none; cursor:pointer; background:var(--sunken); color:var(--text2);
+    border-radius:var(--r-pill); padding:6px 13px; font-family:var(--sans); font-size:12.5px; font-weight:500;
+    transition:background .15s, color .15s;
+  }
+  .cv-sheet:hover{ background:#EBEBED; color:var(--text); }
+  .cv-sheet.active{ background:var(--indigo); color:#fff; }
+
+  /* step 2 — mapping */
+  .cv-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; margin-bottom:16px; }
+  .cv-head-text{ flex:1; min-width:240px; }
+  .cv-title{ font-size:17px; font-weight:600; letter-spacing:-.02em; color:var(--text); }
+  .cv-title-sub{ font-size:13px; font-weight:400; color:var(--text3); margin-left:6px; letter-spacing:-.005em; }
+  .cv-desc{ font-size:13px; color:var(--text2); margin-top:3px; line-height:1.5; }
+  .cv-desc .w{ color:#B25F00; font-weight:600; }
+  .cv-desc b{ color:var(--text); }
+  .cv-tpl{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .cv-mini-sel{
+    height:34px; max-width:220px; border:none; border-radius:var(--r-pill); cursor:pointer;
+    background-color:var(--sunken); color:var(--text); font-family:var(--sans); font-size:13px; font-weight:500;
+    padding:0 30px 0 14px; appearance:none; -webkit-appearance:none;
+    background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.7L6 7.8l3-3.1' fill='none' stroke='%236E6E73' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 11px center; background-size:11px;
+  }
+  .cv-saverow{
+    display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    background:var(--indigo-soft); border-radius:var(--r-md); padding:10px 12px; margin:-4px 0 16px;
+  }
+  .cv-saverow input{
+    flex:0 1 260px; height:34px; border:1px solid transparent; border-radius:var(--r-sm);
+    padding:0 11px; font-family:var(--sans); font-size:13.5px; background:var(--surface);
+  }
+  .cv-saverow input:focus{ outline:none; border-color:var(--indigo); box-shadow:0 0 0 3px rgba(94,92,230,.18); }
+  .cv-saverow .cv-desc{ margin:0; flex:1; min-width:180px; }
+
+  .cv-map{ display:grid; grid-template-columns:minmax(0,370px) minmax(0,1fr); gap:18px; align-items:start; }
+  .cv-fields{ display:flex; flex-direction:column; gap:8px; }
+
+  .cvf{
+    position:relative; background:var(--surface); border-radius:var(--r-md);
+    padding:10px 11px 9px 15px; box-shadow:inset 0 0 0 1px var(--border);
+    transition:box-shadow .18s var(--ease), background .18s var(--ease);
+  }
+  .cvf::before{
+    content:''; position:absolute; left:5px; top:10px; bottom:10px; width:3px; border-radius:3px; background:var(--c);
+  }
+  .cvf.active{ box-shadow:inset 0 0 0 2px var(--c), 0 8px 22px -10px rgba(0,0,0,.25); }
+  .cvf.drop{ box-shadow:inset 0 0 0 2px var(--c); background:color-mix(in srgb, var(--c) 7%, #fff); }
+  body.cv-dragging .cvf{ box-shadow:inset 0 0 0 1px var(--border-strong); }
+  body.cv-dragging .cvf.drop{ box-shadow:inset 0 0 0 2px var(--c); }
+  .cvf-top{ display:flex; align-items:center; gap:8px; }
+  .cvf-name{ flex:1; min-width:0; font-size:13.5px; font-weight:600; letter-spacing:-.01em; }
+  .cvf-key{ font-size:10.5px; padding:1px 5px; margin-left:6px; background:none; color:var(--text3); }
+  .cvf-hint{ font-size:12px; color:var(--text3); margin:1px 0 7px; }
+  .cvf-badge{ font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:var(--r-pill); white-space:nowrap; }
+  .cvf-badge:empty{ display:none; }
+  .cvf-badge.ok{ background:var(--teal-soft); color:var(--teal); }
+  .cvf-badge.warn{ background:#FFF1DB; color:#A85A00; }
+  .cvf-badge.info{ background:var(--sunken); color:var(--text2); }
+  .cvf-ctrl{ display:flex; align-items:center; gap:6px; }
+  .cvf-sel{
+    flex:1; min-width:0; height:34px; cursor:pointer;
+    font-family:var(--sans); font-size:13px; color:var(--text);
+    background-color:var(--sunken); border:1px solid transparent; border-radius:var(--r-sm);
+    padding:0 28px 0 10px; appearance:none; -webkit-appearance:none; text-overflow:ellipsis;
+    background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.7L6 7.8l3-3.1' fill='none' stroke='%236E6E73' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 10px center; background-size:11px;
+  }
+  .cvf-sel:focus{ outline:none; border-color:var(--c); box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent); background-color:var(--surface); }
+  .cvf-step{
+    display:inline-flex; align-items:center; height:34px; flex:none;
+    background:var(--sunken); border-radius:var(--r-sm); color:var(--text2);
+  }
+  .cvf-step.on{ background:var(--indigo-soft); color:var(--indigo); }
+  .cvf-step button{
+    border:none; background:none; cursor:pointer; width:22px; height:34px;
+    font-size:15px; line-height:1; color:inherit; border-radius:var(--r-sm);
+  }
+  .cvf-step button:hover{ background:rgba(0,0,0,.05); }
+  .cvf-step input{
+    width:30px; height:34px; border:none; background:none; text-align:center; padding:0;
+    font-family:var(--sans); font-size:12.5px; font-weight:600; color:inherit; font-variant-numeric:tabular-nums;
+  }
+  .cvf-step input:focus{ outline:none; }
+  .cvf-step i{ font-style:normal; font-size:11px; padding-right:6px; opacity:.8; }
+  .cvf-pick{
+    width:34px; height:34px; flex:none; border:none; border-radius:var(--r-sm); cursor:pointer;
+    background:var(--sunken); color:var(--text2); display:grid; place-items:center;
+    transition:background .15s, color .15s;
+  }
+  .cvf-pick svg{ width:16px; height:16px; }
+  .cvf-pick:hover{ color:var(--c); background:color-mix(in srgb, var(--c) 12%, #fff); }
+  .cvf.active .cvf-pick{ background:var(--c); color:#fff; }
+  .cvf-extra{ margin-top:7px; }
+  .cvf-in{
+    width:100%; height:32px; border:1px solid var(--border); border-radius:var(--r-sm);
+    padding:0 10px; font-family:var(--sans); font-size:13px; color:var(--text); background:var(--surface);
+  }
+  .cvf-in.sm{ width:90px; height:28px; margin-left:6px; }
+  .cvf-in:focus{ outline:none; border-color:var(--c); box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+  .cvf-fb{ font-size:12px; color:var(--text2); display:flex; align-items:center; }
+  .cvf-toks{ display:flex; gap:4px; flex-wrap:wrap; margin-top:6px; }
+  .cvf-tok{
+    border:none; cursor:pointer; background:var(--sunken); color:var(--text2);
+    border-radius:6px; padding:3px 7px; font-family:var(--sans); font-size:11.5px;
+    max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .cvf-tok:hover{ background:color-mix(in srgb, var(--c) 14%, #fff); color:var(--text); }
+  .cvf-sample{
+    font-size:12px; color:var(--text3); margin-top:6px; line-height:1.45;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums;
+  }
+  .cvf-sample b{ color:var(--text); font-weight:600; }
+  .cvf-sample .raw{ color:var(--text2); }
+  .cvf-sample .bad{ color:#B25F00; font-weight:500; }
+  .cvf-note{ font-size:11px; color:var(--indigo); margin-left:3px; }
+
+  .cv-sheetpane{ min-width:0; position:sticky; top:12px; }
+  .cv-pick-hint{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    font-size:12.5px; color:var(--text2); padding:8px 12px; margin-bottom:8px;
+    background:var(--sunken); border-radius:var(--r-md);
+  }
+  .cv-pick-hint b{ color:var(--text); }
+  .cv-pick-hint.on{ background:color-mix(in srgb, var(--c) 12%, #fff); color:var(--text); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+  .cv-pick-hint.on b{ color:var(--c); }
+  .cv-pick-hint .cv-link{ margin-left:auto; }
+  .cv-grid-wrap{
+    overflow:auto; max-height:470px; border-radius:var(--r-md); background:var(--surface);
+    box-shadow:inset 0 0 0 1px var(--border);
+  }
+  table.cv-grid{ width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; font-size:12.5px; }
+  .cv-grid thead{ position:sticky; top:0; z-index:3; }
+  .cv-grid th{
+    background:#F6F6F8; padding:0; text-align:left; vertical-align:top;
+    text-transform:none; letter-spacing:-.005em; font-size:12.5px; color:var(--text);
+    border-bottom:1px solid var(--border); border-right:1px solid rgba(0,0,0,.05);
+    backdrop-filter:none; -webkit-backdrop-filter:none; white-space:normal;
+  }
+  .cv-grid th.m{ background:color-mix(in srgb, var(--c) 13%, #F6F6F8); }
+  .cv-th{
+    display:flex; flex-direction:column; gap:5px; padding:8px 10px 7px;
+    min-width:112px; max-width:210px; cursor:pointer; user-select:none;
+    transition:background .12s;
+  }
+  .cv-th.plain{ cursor:default; color:var(--text3); font-weight:600; min-width:80px; }
+  .cv-th[data-col]:hover{ background:rgba(94,92,230,.07); }
+  .cv-grid.picking .cv-th[data-col]:hover{ background:color-mix(in srgb, var(--pc) 20%, #fff); box-shadow:inset 0 -2px 0 var(--pc); }
+  .cv-th-name{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cv-rng{ color:var(--indigo); font-weight:700; }
+  .cv-th-tags{ display:flex; gap:3px; flex-wrap:wrap; min-height:17px; }
+  .cv-tag{
+    font-size:10px; font-weight:700; color:#fff; background:var(--c);
+    padding:2px 6px; border-radius:5px; white-space:nowrap; letter-spacing:.01em;
+  }
+  .cv-th-add{ font-size:11px; color:var(--text3); opacity:0; transition:opacity .12s; }
+  .cv-th:hover .cv-th-add, .cv-grid.picking .cv-th-add{ opacity:1; }
+  .cv-grid td{
+    padding:7px 10px; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    border-bottom:1px solid rgba(0,0,0,.045); border-right:1px solid rgba(0,0,0,.035);
+    color:var(--text2); font-variant-numeric:tabular-nums;
+  }
+  .cv-grid td.m{ background:color-mix(in srgb, var(--c) 7%, #fff); color:var(--text); }
+  .cv-grid .rn{
+    position:sticky; left:0; z-index:1; background:#F6F6F8; color:var(--text3);
+    font-size:11px; text-align:right; min-width:38px; padding:7px 8px;
+  }
+  .cv-grid thead .rn{ z-index:4; vertical-align:middle; font-weight:600; }
+  .cv-grid.hdrpick tbody tr{ cursor:pointer; }
+  .cv-grid.hdrpick tbody tr:hover td{ background:var(--primary-soft); color:var(--text); }
+  .cv-grid tr.hdr td{ background:var(--primary-soft); color:var(--primary); font-weight:600; }
+  .cv-grid tr.pre td{ color:var(--text3); }
+  .cv-grid-foot{
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px;
+    font-size:12px; color:var(--text3); margin-top:8px;
+  }
+  .cv-grid-foot b{ color:var(--text2); font-weight:600; }
+
+  /* column menu */
+  .cv-pop{
+    position:absolute; z-index:60; width:236px; padding:6px;
+    background:rgba(255,255,255,.97); border-radius:14px;
+    backdrop-filter:saturate(180%) blur(18px); -webkit-backdrop-filter:saturate(180%) blur(18px);
+    box-shadow:0 0 0 1px rgba(0,0,0,.07), 0 18px 44px -12px rgba(0,0,0,.30);
+    animation:panelIn .16s var(--ease);
+  }
+  .cv-pop-h{ font-size:11.5px; color:var(--text3); padding:6px 9px 7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cv-pop-h b{ color:var(--text); }
+  .cv-pop button{
+    display:flex; align-items:center; gap:9px; width:100%; border:none; background:none; cursor:pointer;
+    padding:8px 9px; border-radius:9px; text-align:left;
+    font-family:var(--sans); font-size:13px; color:var(--text);
+  }
+  .cv-pop button:hover, .cv-pop button:focus-visible{ background:var(--sunken); outline:none; }
+  .cv-pop .dot{ width:9px; height:9px; border-radius:50%; background:var(--c); flex:none; }
+  .cv-pop .ck{ margin-left:auto; color:var(--c); font-weight:700; }
+  .cv-pop button.on{ font-weight:600; }
+  .cv-pop button.off{ color:var(--text2); border-top:1px solid var(--border); border-radius:0 0 9px 9px; margin-top:3px; }
+
+  /* options */
+  .cv-more{ margin-top:18px; border-top:1px solid var(--border); padding-top:12px; }
+  .cv-more summary{
+    cursor:pointer; list-style:none; font-size:13px; font-weight:500; color:var(--text2);
+    display:inline-flex; align-items:center; gap:6px; padding:3px 0;
+  }
+  .cv-more summary::-webkit-details-marker{ display:none; }
+  .cv-more summary::before{ content:'\203A'; font-size:17px; line-height:1; transition:transform .2s var(--ease); }
+  .cv-more[open] summary::before{ transform:rotate(90deg); }
+  .cv-more summary:hover{ color:var(--text); }
+  .cv-more-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:14px; }
+  .cv-tpl-manage{ margin-top:18px; }
+  .cv-sub-h{ font-size:13px; font-weight:600; margin-bottom:8px; }
+  .cv-tpl-item{
+    display:flex; align-items:center; gap:10px; padding:8px 11px; border-radius:var(--r-sm);
+    background:var(--sunken); margin-bottom:5px; font-size:13px;
+  }
+  .cv-tpl-item b{ font-weight:600; }
+  .cv-tpl-item span{ flex:1; min-width:0; color:var(--text3); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cv-tpl-empty{ font-size:12.5px; color:var(--text3); margin-bottom:8px; }
+  .cv-tpl-io{ display:flex; gap:8px; margin-top:8px; }
+
+  /* step 3 — review */
+  #clean-results .results-header{ align-items:flex-end; }
+  #clean-results .results-meta{ margin-top:3px; }
+  .cv-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:12px; }
+  .cv-chips:empty{ display:none; }
+  .cv-chip{
+    display:inline-flex; align-items:center; gap:6px; border:none; cursor:pointer;
+    background:var(--surface); color:var(--text2); border-radius:var(--r-pill);
+    padding:6px 13px; font-family:var(--sans); font-size:12.5px; font-weight:500;
+    box-shadow:inset 0 0 0 1px var(--border);
+    transition:background .15s, color .15s, box-shadow .15s;
+  }
+  .cv-chip b{ color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .cv-chip:hover{ box-shadow:inset 0 0 0 1px var(--border-strong); }
+  .cv-chip.on{ background:var(--text); color:#fff; box-shadow:none; }
+  .cv-chip.on b{ color:#fff; }
+  .cv-chip.warn{ color:#A85A00; }
+  .cv-chip.warn b{ color:#A85A00; }
+  .cv-chip.warn.on{ background:#B25F00; color:#fff; }
+  .cv-chip.warn.on b{ color:#fff; }
+  .cv-chip.ok{ color:var(--teal); background:var(--teal-soft); box-shadow:none; }
+  .cv-chip.static{ cursor:default; }
+  .cv-chip.sugg{ background:var(--indigo-soft); color:var(--indigo); box-shadow:none; }
+  .cv-chip.sugg u{ text-underline-offset:2px; font-weight:600; }
+  .cv-stale{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    background:#FFF8E6; color:#7A5B12; border-radius:var(--r-md); padding:10px 13px; margin-bottom:12px; font-size:12.5px;
+  }
+  .cv-stale[hidden]{ display:none; }
+  .cv-stale span{ flex:1; min-width:200px; }
+  .cv-stale .btn{ background:#fff; }
+  .cv-dot{ display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--green); margin-right:7px; vertical-align:1px; }
+  .cv-dot.warn{ background:var(--amber); }
+  td.cell-derived{ color:var(--text2); }
+  td.cell-order{ box-shadow:inset 0 -2px 0 var(--red); }
+  .cv-empty-row{ text-align:center; color:var(--text3); padding:26px 14px !important; }
+  .cv-table-note{ font-size:12px; color:var(--text3); margin-top:9px; }
+  .cv-table-note:empty{ display:none; }
+  .cv-check{ font-size:12px; color:var(--text3); margin-top:9px; }
+
+  @media (max-width:900px){
+    .cv-map{ grid-template-columns:1fr; }
+    .cv-sheetpane{ position:static; order:-1; }
+    .cv-more-grid{ grid-template-columns:1fr; }
+  }
+  @media (max-width:640px){
+    .cv-source{ grid-template-columns:1fr; }
+    .cv-what{ grid-template-columns:1fr; }
+    .cv-drop{ padding:26px 14px; }
+    .cv-tpl{ width:100%; }
+    .cv-mini-sel{ flex:1; max-width:none; }
+  }
+
 </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="app">
   <div class="header">
-    <span class="badge">Merchant Ops</span><span class="vtag" title="Build date — quote this if you report a problem">v1.0</span>
+    <span class="badge">Merchant Ops</span><span class="vtag" title="Build date — quote this if you report a problem">v1.1</span>
     <h1>Merchant Schedule Generator</h1>
     <p class="subtitle">Generate merchant audit schedules, or convert a retailer’s own format into ours</p>
   </div>
@@ -921,18 +1281,17 @@
     </div>
   </div>
 
-  <!-- TAB 2: CLEAN RAW -->
+  <!-- TAB 2: CUSTOM SCHEDULE FORMAT CONVERTER -->
   <div class="tab-panel" id="tab-clean">
-    <div class="wip">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <div><b>Work in progress — treat this as a test.</b> Retailer templates vary a lot, so results can differ
-      between files and may not be consistent. Always check the output against their original file before using it,
-      especially the dates.</div>
-    </div>
-
-    <div class="seg" id="clean-mode" style="margin-bottom:16px;">
-      <button class="active" onclick="setCleanMode('file', this)">Retailer file</button>
-      <button onclick="setCleanMode('cal', this)">Highlighted calendar</button>
+    <div class="cv-source" id="clean-mode" aria-label="What did the retailer send?">
+      <button class="cv-src active" data-mode="file" onclick="setCleanMode('file', this)">
+        <span class="cv-src-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg></span>
+        <span><b>A spreadsheet or table</b><span>Their own .xlsx / .csv template, or rows pasted from an email</span></span>
+      </button>
+      <button class="cv-src" data-mode="cal" onclick="setCleanMode('cal', this)">
+        <span class="cv-src-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="7" y="13" width="4" height="4" rx="1" fill="currentColor" stroke="none"/></svg></span>
+        <span><b>A colour-coded calendar</b><span>Mark their highlighted days and the rows are built for you</span></span>
+      </button>
     </div>
 
     <div id="clean-cal-side" style="display:none;">
@@ -1012,84 +1371,116 @@
     </div>
 
     <div id="clean-file-side">
-    <div class="card">
-      <div class="card-title"><span class="n">1</span> · Retailer file</div>
+      <ol class="cv-steps" id="cv-steps">
+        <li class="on" onclick="cvGo('cv-step1')">Upload their file</li>
+        <li onclick="cvGo('cv-step2')">Match columns</li>
+        <li onclick="cvGo('clean-results')">Review &amp; download</li>
+      </ol>
 
-      <div class="dropzone" id="clean-drop">
-        <b>Drop the retailer's .xlsx or .csv here, or click to browse</b>
-        <span>Their own template is fine — extra columns, title rows above the header, any column names.</span>
-      </div>
-      <input type="file" id="clean-file" accept=".xlsx,.xls,.csv" hidden />
-      <div class="filemeta" id="clean-filemeta"></div>
-
-      <details class="paste-alt" id="paste-alt">
-        <summary>or paste the rows instead</summary>
-        <textarea class="raw-area" id="raw-input" placeholder="Paste CSV or tab-delimited rows, including the header row..." oninput="parseRaw()"></textarea>
-      </details>
-
-      <div id="sheet-row" class="form-grid" style="display:none; margin-top:16px;">
-        <div class="field">
-          <label>Worksheet</label>
-          <select id="sheet-pick" onchange="onSheetPick()"></select>
-        </div>
-        <div class="field">
-          <label>Header row <span class="lbl-hint">the row with the column names</span></label>
-          <select id="header-pick" onchange="onHeaderPick()"></select>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" id="col-map-section" style="display:none;">
-      <div class="card-title"><span class="n">2</span> · Map their columns to ours</div>
-      <div class="detected-cols" id="detected-cols"></div>
-      <div class="colcount" id="colcount" onclick="document.getElementById('detected-cols').classList.toggle('open')"></div>
-      <div class="maplist" style="margin-top:16px;">
-        <div class="maphead">
-          <div>Our field</div>
-          <div>Their column</div>
-          <div title="Shift the date by a number of days — e.g. -2 for an ad that previews early">Shift&nbsp;(days)</div>
-        </div>
-        <div id="col-mapper"></div>
-      </div>
-
-      <div class="card-title" style="margin-top:24px;"><span class="n">3</span> · Date format &amp; fallback</div>
-      <div class="form-grid">
-        <div class="field">
-          <label>How to read ambiguous dates <span class="lbl-hint">e.g. 10/05/2026</span></label>
-          <div class="date-mode" id="date-mode">
-            <button class="active" data-dm="auto" onclick="setDateMode('auto')">Auto</button>
-            <button data-dm="mdy" onclick="setDateMode('mdy')">Month first</button>
-            <button data-dm="dmy" onclick="setDateMode('dmy')">Day first</button>
+      <!-- STEP 1: intake -->
+      <div class="card" id="cv-step1">
+        <div id="cv-empty">
+          <div class="cv-drop" id="clean-drop" tabindex="0" role="button" aria-label="Upload the retailer's schedule file">
+            <div class="cv-drop-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+            <b id="cv-drop-title">Drop the retailer’s schedule here</b>
+            <span>or <u>browse your files</u> · .xlsx, .xls or .csv — their own template is fine</span>
           </div>
-          <div class="naming-hint" id="date-mode-hint"></div>
+          <input type="file" id="clean-file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt" hidden />
+          <div class="cv-alt">
+            <button type="button" class="cv-link" onclick="togglePaste()">Paste rows instead</button>
+            <span class="cv-sep">·</span>
+            <button type="button" class="cv-link" onclick="loadSample()">Try it with a sample sheet</button>
+          </div>
+          <div class="cv-paste" id="cv-paste" hidden>
+            <textarea class="raw-area" id="raw-input" placeholder="Copy their rows from Excel, Google Sheets or an email (include the header row) and paste them here…"></textarea>
+            <div class="cv-paste-act"><button class="action-btn primary" onclick="parseRaw()">Use these rows</button></div>
+          </div>
+          <div class="cv-what">
+            <div><b>Any layout</b><span>Title rows on top, extra columns, their own column names</span></div>
+            <div><b>Any date style</b><span>7/9/26 · 2026-07-09 · Fri-Jul-09 · 7/9/26 – 7/22/26</span></div>
+            <div><b>Remembers retailers</b><span>Save a mapping once — their next file maps itself</span></div>
+          </div>
         </div>
-        <div class="field">
-          <label>flyer_type_id <span class="lbl-hint">used when their file has none</span></label>
-          <input type="text" id="clean-ftype" placeholder="e.g. 1000" value="1000" />
-        </div>
-        <div class="field">
-          <label>year <span class="lbl-hint">for dates written without one, e.g. <code>Jan-01</code></span></label>
-          <input type="number" id="clean-year" min="2000" max="2099" placeholder="2027"
-                 value="" oninput="onMapChange()" />
+
+        <div id="cv-file" hidden>
+          <div class="cv-file-row">
+            <span class="cv-file-ic" id="cv-file-ic">XLSX</span>
+            <div class="cv-file-meta"><b id="cv-file-name"></b><span id="cv-file-sub"></span></div>
+            <button class="btn" onclick="resetConverter()">Use a different file</button>
+          </div>
+          <div class="cv-sheets" id="cv-sheets"></div>
         </div>
       </div>
-      <div class="naming-hint" style="margin-top:12px;">
-        The small <strong>±</strong> box beside each date shifts it by days — use <code>-2</code> on
-        <strong>available_from</strong> for an ad that previews two days early. A column holding
-        <code>7/9/26 - 7/22/26</code> is marked <strong>⇄</strong> and splits across the from/to pair automatically.
+
+      <!-- STEP 2: match columns -->
+      <div class="card" id="cv-step2" hidden>
+        <div class="cv-head">
+          <div class="cv-head-text">
+            <div class="cv-title">Match their columns to FAdmin</div>
+            <div class="cv-desc" id="cv-auto-note"></div>
+          </div>
+          <div class="cv-tpl">
+            <select id="cv-tpl-sel" class="cv-mini-sel" onchange="cvTplPick(this.value)" aria-label="Saved retailer mappings"></select>
+            <button class="btn" onclick="cvShowSaveRow(true)">Save mapping</button>
+          </div>
+        </div>
+        <div class="cv-saverow" id="cv-saverow" hidden>
+          <input id="cv-tpl-name" placeholder="Retailer name, e.g. Tepps" onkeydown="if(event.key==='Enter')cvSaveTpl()" />
+          <button class="action-btn primary" onclick="cvSaveTpl()">Save</button>
+          <button class="btn" onclick="cvShowSaveRow(false)">Cancel</button>
+          <span class="cv-desc">Next time a file with these columns lands, it maps itself.</span>
+        </div>
+
+        <div class="cv-map">
+          <div class="cv-fields" id="cv-fields"></div>
+          <div class="cv-sheetpane" id="cv-sheetpane">
+            <div class="cv-pick-hint" id="cv-pick-hint"></div>
+            <div class="cv-grid-wrap"><table class="cv-grid" id="cv-grid"></table></div>
+            <div class="cv-grid-foot" id="cv-grid-foot"></div>
+          </div>
+        </div>
+
+        <details class="cv-more" id="cv-more">
+          <summary>Date reading &amp; more options</summary>
+          <div class="cv-more-grid">
+            <div class="field">
+              <label>Dates like 03/04/2027 mean…</label>
+              <div class="date-mode" id="date-mode">
+                <button class="active" data-dm="auto" onclick="setDateMode('auto')">Auto</button>
+                <button data-dm="mdy" onclick="setDateMode('mdy')">Month first</button>
+                <button data-dm="dmy" onclick="setDateMode('dmy')">Day first</button>
+              </div>
+              <div class="naming-hint" id="date-mode-hint"></div>
+            </div>
+            <div class="field">
+              <label>Year for dates written without one <span class="lbl-hint">e.g. Jan-01</span></label>
+              <input type="number" id="clean-year" min="2000" max="2099" oninput="cvRefreshSoon()" />
+            </div>
+            <div class="field">
+              <label>Rows</label>
+              <label class="toggle-inline"><input type="checkbox" id="cv-skip" onchange="cvSetSkip(this.checked)" /><span>Skip rows with no dates (notes, totals)</span></label>
+            </div>
+          </div>
+          <div class="cv-tpl-manage">
+            <div class="cv-sub-h">Saved retailer mappings <span class="lbl-hint">kept in this browser</span></div>
+            <div id="cv-tpl-list"></div>
+            <div class="cv-tpl-io">
+              <button class="btn" onclick="cvExportTpl()">Export to share with the team</button>
+              <button class="btn" onclick="document.getElementById('cv-tpl-file').click()">Import</button>
+              <input type="file" id="cv-tpl-file" accept=".json,application/json" hidden onchange="cvImportTpl(this)" />
+            </div>
+          </div>
+        </details>
       </div>
-
-      <button class="clean-btn" style="margin-top:20px;" onclick="cleanAndRender()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-        Build standard CSV
-      </button>
     </div>
 
-    </div>
-
+    <!-- STEP 3: review & download (shared with the calendar mode) -->
     <div class="results-section" id="clean-results">
       <div class="results-header">
-        <div class="results-meta" id="parity">Cleaned <span id="clean-row-count">0</span> rows</div>
+        <div>
+          <div class="cv-title">FAdmin rows <span class="cv-title-sub">flyer_type_id, name, available_from/to, valid_from/to</span></div>
+          <div class="results-meta" id="parity"></div>
+        </div>
         <div class="action-btns">
           <button class="action-btn" id="edit-clean" onclick="toggleEdit('clean')">&#9998; Edit rows</button>
           <button class="action-btn" onclick="copyCSV('clean')">
@@ -1102,12 +1493,19 @@
           </button>
         </div>
       </div>
+      <div class="cv-chips" id="cv-chips"></div>
+      <div class="cv-stale" id="cv-stale" hidden>
+        <span>You edited rows by hand, so mapping changes aren’t applied to the table.</span>
+        <button class="btn" onclick="cvRebuild()">Rebuild from mapping</button>
+      </div>
       <div class="editbar" id="editbar-clean" style="display:none"></div>
       <div class="table-wrap"><div class="table-scroll">
         <table><thead><tr>
-          <th>#</th><th title="The row number in the retailer\u2019s own file">Their row</th><th>flyer_type_id</th><th>name</th><th>available_from</th><th>available_to</th><th>valid_from</th><th>valid_to</th><th class="actcol"></th>
+          <th>#</th><th title="The row number in the retailer’s own file">Their row</th><th>flyer_type_id</th><th>name</th><th>available_from</th><th>available_to</th><th>valid_from</th><th>valid_to</th><th class="actcol"></th>
         </tr></thead><tbody id="clean-table-body"></tbody></table>
       </div></div>
+      <div class="cv-table-note" id="cv-table-note"></div>
+      <div class="cv-check">Hover the dot on a row to see what needs a look. Spot-check a few dates against their original file before uploading.</div>
     </div>
   </div>
 </div>
@@ -1541,7 +1939,6 @@
     if (!rows[i]) return;
     rows[i][field] = value;
     if (rows[i]._flags) rows[i]._flags[field] = '';        // a typed value is no longer "empty"
-    if (rows[i]._flags) rows[i]._needs = DATE_FIELDS.concat(['name']).some(f => rows[i]._flags[f]);
     if (which === 'gen') describeGenRows(); else updateCleanSummary();
     markEdited(which);
   }
@@ -1550,7 +1947,7 @@
     const rows = rowsFor(which);
     const blank = { flyer_type_id: (which==='gen'
                       ? (document.getElementById('ftype').value || '1000')
-                      : (document.getElementById('clean-ftype').value || '1000')),
+                      : cvDefaultFtype()),
                     name:'', available_from:'', available_to:'', valid_from:'', valid_to:'' };
     if (which === 'clean'){ blank._src = 'added'; blank._flags = {}; blank._needs = false; }
     rows.push(blank);
@@ -1581,17 +1978,6 @@
     if (el) el.textContent = ' · edited by hand';
   }
 
-  /* the converter's summary line, recomputed after edits */
-  function updateCleanSummary(){
-    const el = document.getElementById('parity');
-    if (!el) return;
-    const attention = cleanRows.filter(r => r._needs).length;
-    const added = cleanRows.filter(r => r._src === 'added').length;
-    el.innerHTML = `<span class="${attention ? 'parity-warn' : 'parity-ok'}">${cleanRows.length} rows</span>` +
-      (attention ? ` · ${attention} need a look` : ' · all filled in') +
-      (added ? ` · ${added} added by hand` : '') +
-      `<span id="edited-clean" class="span-note">${editedClean ? ' · edited by hand' : ''}</span>`;
-  }
 
   function setEditBar(which, on){
     const host = document.getElementById('editbar-' + which);
@@ -1625,8 +2011,12 @@
 
   rebuildCustomRows();
 
+
   /* ============================================================
-     CLEAN TAB — retailer-provided schedules
+     CUSTOM SCHEDULE FORMAT CONVERTER
+     A retailer's own sheet → FAdmin's six columns.
+     Flow: upload → match columns (auto, then click / drag / pick)
+           → review & download. Everything updates live.
      Self-contained: nothing here is used by the Generate tab.
      ============================================================ */
   let cleanWB       = null;   // SheetJS workbook (file path only)
@@ -1634,13 +2024,52 @@
   let headerRowIdx  = 0;      // which grid row holds the column names
   let dateMode      = 'auto';
   let dateAutoGuess = '';     // 'mdy' | 'dmy' | '' (ambiguous)
+  let dateAmbiguous = false;
   let blankSkipped  = 0;
 
-  const MAP_TARGETS = ['name','available_from','available_to','valid_from','valid_to','flyer_type_id'];
-  const MAP_LABELS  = {
-    name:'name', available_from:'available_from', available_to:'available_to',
-    valid_from:'valid_from', valid_to:'valid_to', flyer_type_id:'flyer_type_id (optional)'
-  };
+  let cvMode        = 'file';
+  let cvSource      = { name:'', size:0, kind:'' };
+  let cvSheetName   = '';
+  let cvActive      = null;   // field waiting for a column click
+  let cvHow         = {};     // field -> 'auto' | 'derived' | 'guess' | 'user' | 'template'
+  let cvWarn        = {};     // field -> true when it needs a look
+  let cvStats       = {};
+  let cvSkipDateless = false;
+  let cvFilter      = 'all';
+  let cvHdrPick     = false;
+  let cvShowAllCols = false;
+  let cvTplName     = '';
+  let cvStale       = false;
+
+  const $id = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+  const CV_FIELDS = [
+    { key:'name',           label:'Name',           hint:'What the flyer is called in FAdmin', color:'#5E5CE6', kind:'text' },
+    { key:'available_from', label:'Available from', hint:'When it goes live in the app',        color:'#0071E3', kind:'date' },
+    { key:'available_to',   label:'Available to',   hint:'When it comes down',                  color:'#0E9F9A', kind:'date' },
+    { key:'valid_from',     label:'Valid from',     hint:'First day of the sale',               color:'#D9459A', kind:'date' },
+    { key:'valid_to',       label:'Valid to',       hint:'Last day of the sale',                color:'#C26A00', kind:'date' },
+    { key:'flyer_type_id',  label:'Flyer type ID',  hint:'FAdmin flyer type',                   color:'#6E6E73', kind:'text' }
+  ];
+  const CV_BY = {}; CV_FIELDS.forEach(f => { CV_BY[f.key] = f; });
+  const CV_DATES   = ['available_from','available_to','valid_from','valid_to'];
+  const CV_PARTNER = { available_from:'valid_from', available_to:'valid_to', valid_from:'available_from', valid_to:'available_to' };
+  const CV_PAIR    = { available_from:'available_to', available_to:'available_from', valid_from:'valid_to', valid_to:'valid_from' };
+  const ICON_TARGET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>';
+
+  // each field: where its value comes from
+  //   src: 'col' (their column) | 'same' (another date ± days) | 'auto' (name from date)
+  //        'template' (combine columns) | 'fixed' (same on every row) | 'blank'
+  function cvBlankMap(){
+    const m = {};
+    CV_FIELDS.forEach(f => { m[f.key] = { src:'blank', col:'', ref:'', fixed:'', template:'', off:0 }; });
+    m.name.src = 'auto';
+    m.flyer_type_id.src = 'fixed'; m.flyer_type_id.fixed = '1000';
+    return m;
+  }
+  let fmap = cvBlankMap();
+
   // Retailer templates rarely use our column names — match on how they actually label things.
   const MAP_SYNONYMS = {
     name:            ['name','flyername','event','eventname','promo','promotion','description','title','week','ad','adname','version'],
@@ -1657,49 +2086,6 @@
     if (b < 1024) return b + ' B';
     if (b < 1048576) return (b/1024).toFixed(0) + ' KB';
     return (b/1048576).toFixed(1) + ' MB';
-  }
-
-  /* ---------- file intake ---------- */
-  (function wireDrop(){
-    const dz = document.getElementById('clean-drop');
-    const fi = document.getElementById('clean-file');
-    if (!dz) return;
-    dz.addEventListener('click', () => fi.click());
-    fi.addEventListener('change', function(){ if (this.files[0]) loadCleanFile(this.files[0]); this.value=''; });
-    ['dragover','dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
-    ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
-    dz.addEventListener('drop', e => { if (e.dataTransfer.files[0]) loadCleanFile(e.dataTransfer.files[0]); });
-  })();
-
-  function loadCleanFile(file){
-    const dz = document.getElementById('clean-drop');
-    if (dz) dz.classList.add('busy');
-    document.getElementById('clean-filemeta').innerHTML =
-      `<span class="fpill">Reading <b>${file.name}</b>\u2026</span>`;
-    const done = () => { if (dz) dz.classList.remove('busy'); };
-    const reader = new FileReader();
-    reader.onload = function(ev){
-      try {
-        cleanWB = XLSX.read(new Uint8Array(ev.target.result), { type:'array', cellDates:true });
-        const sheets = cleanWB.SheetNames;
-        const sp = document.getElementById('sheet-pick');
-        sp.innerHTML = sheets.map(s => `<option value="${s}">${s}</option>`).join('');
-        document.getElementById('sheet-row').style.display = 'grid';
-        document.getElementById('clean-filemeta').innerHTML =
-          `<span class="fpill"><b>${file.name}</b> · ${fmtBytes(file.size)}` +
-          (sheets.length > 1 ? ` · ${sheets.length} sheets` : '') + `</span>`;
-        onSheetPick();
-        done();
-        showToast('Loaded ' + file.name);
-      } catch(err){
-        done();
-        document.getElementById('clean-filemeta').innerHTML =
-          `<span class="fpill" style="background:#FFEFEE;color:var(--red-deep)">Couldn\u2019t read <b>${file.name}</b></span>`;
-        showToast('Couldn\u2019t read that file — is it a real .xlsx or .csv?');
-      }
-    };
-    reader.onerror = () => { done(); showToast('Couldn\u2019t read that file'); };
-    reader.readAsArrayBuffer(file);
   }
 
   const MAX_COLS = 400, MAX_ROWS = 20000;   // guards against Excel's phantom ranges
@@ -1735,20 +2121,6 @@
     } catch(e){ return undefined; }
   }
 
-  function onSheetPick(){
-    const name = document.getElementById('sheet-pick').value;
-    const ws = cleanWB.Sheets[name];
-    const opts = { header:1, defval:'', raw:false, blankrows:true };
-    const rng = cappedRange(ws);
-    if (rng) opts.range = rng;
-    cleanGrid = trimGrid(XLSX.utils.sheet_to_json(ws, opts));
-    invalidateCleanCaches();
-    buildHeaderPicker();
-    headerRowIdx = guessHeaderRow();
-    document.getElementById('header-pick').value = String(headerRowIdx);
-    rebuildMapping();
-  }
-
   /* ---------- header row: retailer files often have title rows on top ---------- */
   function rowCells(i){ return (cleanGrid[i] || []).map(c => String(c == null ? '' : c).trim()); }
   function nonEmpty(arr){ return arr.filter(c => c !== '').length; }
@@ -1768,26 +2140,9 @@
     return best;
   }
 
-  function buildHeaderPicker(){
-    const hp = document.getElementById('header-pick');
-    const n = Math.min(cleanGrid.length, 12);
-    let opts = '';
-    for (let i = 0; i < n; i++){
-      const preview = rowCells(i).filter(c => c !== '').slice(0,4).join(', ').slice(0,52) || '(blank row)';
-      opts += `<option value="${i}">Row ${i+1} — ${preview}</option>`;
-    }
-    hp.innerHTML = opts;
-  }
-
-  function onHeaderPick(){
-    headerRowIdx = parseInt(document.getElementById('header-pick').value, 10) || 0;
-    invalidateCleanCaches();
-    rebuildMapping();
-  }
-
   /* ---------- derived headers + data rows ---------- */
   let _hdrs = null, _hdrIdx = null, _rows = null, _rangeCols = null;
-  function invalidateCleanCaches(){ _hdrs = _hdrIdx = _rows = _rangeCols = null; }
+  function invalidateCleanCaches(){ _hdrs = _hdrIdx = _rows = _rangeCols = null; _colInfo = null; }
 
   function cleanHeaders(){
     if (_hdrs) return _hdrs;
@@ -1863,107 +2218,12 @@
   }
   function isRangeColumn(header){ return rangeColumnSet().has(header); }
 
-  function rebuildMapping(){
-    const headers = cleanHeaders();
-    if (!headers.length){ document.getElementById('col-map-section').style.display = 'none'; return; }
-
-    const PILL_CAP = 120;
-    const shownHdrs = headers.slice(0, PILL_CAP);
-    document.getElementById('detected-cols').innerHTML =
-      shownHdrs.map(h => {
-        const rng = isRangeColumn(h);
-        return `<span class="col-pill${rng ? ' rangecol' : ''}" id="pill-${h.replace(/\W/g,'_')}">${h}${rng ? ' ⇄' : ''}</span>`;
-      }).join('') +
-      (headers.length > PILL_CAP ? `<span class="col-pill">+${headers.length-PILL_CAP} more</span>` : '');
-
-    const rangeCols = headers.filter(isRangeColumn);
-    const cc = document.getElementById('colcount');
-    if (cc) cc.textContent = headers.length + ' columns in their file — tap to show all' +
-      (trimNote ? ' ·' + trimNote.replace(/;$/,'') : '');
-    document.getElementById('col-mapper').innerHTML = MAP_TARGETS.map(t => {
-      const scored = autoPickScored(t, headers);
-      let pick = scored.col;
-      const isDatePair = /^(available|valid)_(from|to)$/.test(t);
-      // one cell holding the whole run beats a weak guess at a production-milestone column
-      if (isDatePair && rangeCols.length === 1 && scored.score < 90) pick = rangeCols[0];
-      if (!pick && /_to$/.test(t)) {
-        const fromPick = autoPick(t.replace(/_to$/, '_from'), headers);
-        if (fromPick && rangeCols.indexOf(fromPick) !== -1) pick = fromPick;
-      }
-      const opts = ['<option value="">(skip)</option>'].concat(
-        headers.map(h => `<option value="${h}"${h === pick ? ' selected' : ''}>${h}</option>`)
-      ).join('');
-      const isDate = t !== 'name' && t !== 'flyer_type_id';
-      return `<div class="maprow">
-        <div class="mapfield">${MAP_LABELS[t]}</div>
-        <div class="mapsel">
-          <select id="map-${t}" onchange="onMapChange()">${opts}</select>
-          <div class="map-sample" id="sample-${t}"></div>
-        </div>
-        <div class="mapshift">${isDate
-          ? `<input type="number" class="offbox" id="off-${t}" value="0" step="1"
-               aria-label="Shift ${MAP_LABELS[t]} by days" oninput="onMapChange()">`
-          : '<span class="noshift">—</span>'}</div>
-      </div>`;
-    }).join('');
-
-    document.getElementById('col-map-section').style.display = 'block';
-    detectDateOrder();
-    onMapChange();
-  }
-
-  function getMap(t){ const el = document.getElementById('map-' + t); return el ? el.value : ''; }
-
-  function onMapChange(){
-    highlightMapped();
-    const rows = cleanDataRows();
-    MAP_TARGETS.forEach(t => {
-      const el = document.getElementById('sample-' + t);
-      if (!el) return;
-      const col = getMap(t);
-      if (!col){ el.className = 'map-sample'; el.textContent = 'not mapped'; return; }
-      // first non-empty value in that column, so you can see what will land there
-      let val = '';
-      for (const r of rows){ const v = cellAt(r, col); if (String(v).trim() !== ''){ val = v; break; } }
-      if (val === ''){ el.className = 'map-sample warn'; el.textContent = 'column is empty'; return; }
-      if (t === 'name' || t === 'flyer_type_id'){
-        el.className = 'map-sample ok'; el.textContent = 'e.g. ' + String(val).slice(0,30);
-      } else {
-        const half = rangeHalf(val, /_to$/.test(t) ? 'to' : 'from');
-        const p = parseRetailerDate(half);
-        const off = dateOffset(t);
-        const d = (p.date && off) ? addDaysClean(p.date, off) : p.date;
-        el.className = 'map-sample ' + (p.date ? 'ok' : 'warn');
-        if (!p.date){ el.textContent = `e.g. ${val} → can\u2019t read as a date`; return; }
-        const rangeNote = (half !== String(val).trim()) ? ' (range split)' : '';
-        const offNote = off ? ` ${off > 0 ? '+' : ''}${off}d` : '';
-        el.textContent = `e.g. ${val}${rangeNote} →${offNote ? offNote + ' →' : ''} ${fmtOutput(d, p.hasTime)}`;
-      }
-    });
-  }
-
-  function highlightMapped(){
-    document.querySelectorAll('.col-pill').forEach(p => p.classList.remove('mapped'));
-    MAP_TARGETS.forEach(t => {
-      const v = getMap(t);
-      if (v){
-        const pill = document.getElementById('pill-' + v.replace(/\W/g,'_'));
-        if (pill) pill.classList.add('mapped');
-      }
-    });
-  }
-
   function fallbackYear(){
     const el = document.getElementById('clean-year');
     const v = el ? parseInt(el.value, 10) : NaN;
     return (!isNaN(v) && v > 1999 && v < 2100) ? v : new Date().getFullYear();
   }
   function addDaysClean(d, n){ const r = new Date(d); r.setDate(r.getDate() + n); return r; }
-  function dateOffset(key){
-    const el = document.getElementById('off-' + key);
-    const v = el ? parseInt(el.value, 10) : 0;
-    return isNaN(v) ? 0 : v;
-  }
 
   /* ---------- a single cell holding "7/9/26 - 7/22/26" ---------- */
   function splitRange(raw){
@@ -1980,41 +2240,6 @@
     const r = splitRange(raw);
     if (!r) return raw;
     return which === 'to' ? r.b : r.a;
-  }
-
-  /* ---------- date handling (clean tab only) ---------- */
-  function setDateMode(m){
-    dateMode = m;
-    document.querySelectorAll('#date-mode button').forEach(b => b.classList.toggle('active', b.dataset.dm === m));
-    detectDateOrder();
-    onMapChange();
-  }
-
-  // Scan the mapped date columns: a component over 12 proves which position is the day.
-  function detectDateOrder(){
-    const rows = cleanDataRows();
-    const cols = ['available_from','available_to','valid_from','valid_to'].map(getMap).filter(Boolean);
-    let firstOver12 = false, secondOver12 = false, sawSlash = false;
-    rows.forEach(r => cols.forEach(c => {
-      const m = String(cellAt(r, c)).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
-      if (!m) return;
-      sawSlash = true;
-      if (+m[1] > 12) firstOver12 = true;
-      if (+m[2] > 12) secondOver12 = true;
-    }));
-    dateAutoGuess = firstOver12 && !secondOver12 ? 'dmy' : (secondOver12 && !firstOver12 ? 'mdy' : '');
-
-    const hint = document.getElementById('date-mode-hint');
-    if (!hint) return;
-    if (dateMode !== 'auto'){
-      hint.innerHTML = `Reading <strong>${dateMode === 'mdy' ? 'month first' : 'day first'}</strong> for every row.`;
-    } else if (!sawSlash){
-      hint.innerHTML = 'No ambiguous dates found — their format reads cleanly.';
-    } else if (dateAutoGuess){
-      hint.innerHTML = `Detected <strong>${dateAutoGuess === 'dmy' ? 'day first' : 'month first'}</strong> from values in their file.`;
-    } else {
-      hint.innerHTML = 'These dates are <strong>ambiguous</strong> (no value above 12). Auto is reading them <strong>month first</strong> — switch if this retailer writes day first.';
-    }
   }
 
   function effectiveOrder(){
@@ -2115,121 +2340,1147 @@
     return { date:d, hasTime:hasTime };
   }
 
-  /* ---------- paste path feeds the same pipeline ---------- */
-  function parseRaw(){
-    const raw = document.getElementById('raw-input').value.trim();
-    if (!raw){ document.getElementById('col-map-section').style.display = 'none'; return; }
-    const lines = raw.split('\n').filter(l => l.trim());
-    if (lines.length < 2){ document.getElementById('col-map-section').style.display = 'none'; return; }
-    cleanWB = null;
-    cleanGrid = trimGrid(lines.map(l => parseCSVLine(l).map(v => v.replace(/^"|"$/g,'').trim())));
-    invalidateCleanCaches();
-    document.getElementById('sheet-row').style.display = 'grid';
-    document.getElementById('sheet-pick').innerHTML = '<option>Pasted rows</option>';
-    document.getElementById('clean-filemeta').innerHTML =
-      `<span class="fpill"><b>Pasted</b> · ${cleanGrid.length} lines</span>`;
-    buildHeaderPicker();
-    headerRowIdx = guessHeaderRow();
-    document.getElementById('header-pick').value = String(headerRowIdx);
-    rebuildMapping();
+  /* ---------- column profile: how full is each column, does it hold dates? ---------- */
+  let _colInfo = null;
+  function cvColInfo(){
+    if (_colInfo) return _colInfo;
+    const hdrs = cleanHeaders(), rows = cleanDataRows().slice(0, 60);
+    _colInfo = {};
+    hdrs.forEach((h, c) => {
+      let filled = 0, dates = 0;
+      rows.forEach(r => {
+        const v = r.cells[c];
+        if (v == null || String(v).trim() === '') return;
+        filled++;
+        const s = String(v).trim();
+        if (s.length < 60 && (parseRetailerDate(s).date || splitRange(s))) dates++;
+      });
+      _colInfo[h] = { filled, dates, idx:c };
+    });
+    return _colInfo;
+  }
+  function cvDateColumns(){
+    const ci = cvColInfo();
+    return cleanHeaders().filter(h => ci[h] && ci[h].filled && ci[h].dates / ci[h].filled >= 0.6);
+  }
+  function cvHeaderFor(label){
+    const hs = cleanHeaders();
+    if (hs.indexOf(label) > -1) return label;
+    const n = norm(label);
+    return hs.find(h => norm(h) === n) || '';
   }
 
-  /* ---------- build the standard CSV — every row survives ---------- */
-  function cleanAndRender(){
-    const rows = cleanDataRows();
-    if (!rows.length){ showToast('No data rows found — check the header row'); return; }
+  /* ---------- intake ---------- */
+  const CV_DROP_TITLE = 'Drop the retailer’s schedule here';
+  (function wireDrop(){
+    const dz = $id('clean-drop'), fi = $id('clean-file');
+    if (!dz) return;
+    dz.addEventListener('click', () => fi.click());
+    dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fi.click(); } });
+    fi.addEventListener('change', function(){ if (this.files[0]) loadCleanFile(this.files[0]); this.value = ''; });
+    ['dragover','dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+    ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+    dz.addEventListener('drop', e => {
+      e.stopPropagation();
+      if (e.dataTransfer.files[0]) loadCleanFile(e.dataTransfer.files[0]);
+    });
+    // a file dropped anywhere on the converter works too — handy once a file is already open
+    const tab = $id('tab-clean');
+    const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') > -1;
+    tab.addEventListener('dragover', e => { if (cvMode === 'file' && hasFiles(e)) e.preventDefault(); });
+    tab.addEventListener('drop', e => {
+      if (cvMode !== 'file' || !hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer.files[0]) loadCleanFile(e.dataTransfer.files[0]);
+    });
+    // Ctrl/Cmd+V on the empty converter pastes their rows straight in
+    document.addEventListener('paste', e => {
+      if (!$id('tab-clean').classList.contains('active') || cvMode !== 'file' || cleanGrid.length) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const text = (e.clipboardData || window.clipboardData).getData('text');
+      if (!text || text.split(/\r?\n/).filter(l => l.trim()).length < 2) return;
+      e.preventDefault();
+      $id('raw-input').value = text;
+      parseRaw();
+    });
+  })();
 
-    const fallbackFtype = document.getElementById('clean-ftype').value.trim() || '1000';
+  function togglePaste(){
+    const p = $id('cv-paste');
+    p.hidden = !p.hidden;
+    if (!p.hidden) $id('raw-input').focus();
+  }
 
-    cleanRows = rows.map(r => {
-      const flags = [];
-      const ftCol = getMap('flyer_type_id');
-      const ftRaw = ftCol ? String(cellAt(r, ftCol)).trim() : '';
-      const nmCol = getMap('name');
-      const name  = nmCol ? String(cellAt(r, nmCol)).replace(/\s*\n+\s*/g, ' ').trim() : '';
-      if (nmCol && !name) flags.push('name');
+  function loadCleanFile(file){
+    if (typeof XLSX === 'undefined'){
+      showToast('The spreadsheet reader didn’t load (no internet?) — paste the rows instead');
+      $id('cv-paste').hidden = false;
+      return;
+    }
+    const dz = $id('clean-drop');
+    dz.classList.add('busy');
+    $id('cv-drop-title').textContent = 'Reading ' + file.name + '…';
+    const done = () => { dz.classList.remove('busy'); $id('cv-drop-title').textContent = CV_DROP_TITLE; };
+    const reader = new FileReader();
+    reader.onload = ev => {
+      done();
+      try {
+        cleanWB = XLSX.read(new Uint8Array(ev.target.result), { type:'array', cellDates:true });
+      } catch(err){
+        showToast('Couldn’t read that file — is it a real .xlsx or .csv?');
+        return;
+      }
+      if (!cleanWB.SheetNames.length){ showToast('That file has no sheets in it'); return; }
+      const ext = (file.name.split('.').pop() || '').toUpperCase();
+      cvSource = { name:file.name, size:file.size, kind: ext.length <= 4 ? ext : 'FILE' };
+      cvOpenSheet(cvBestSheet());
+      showToast('Loaded ' + file.name);
+    };
+    reader.onerror = () => { done(); showToast('Couldn’t read that file'); };
+    reader.readAsArrayBuffer(file);
+  }
 
-      const field = key => {
-        const col = getMap(key);
-        if (!col) return { v:'', flag:'unmapped' };
-        let raw = String(cellAt(r, col)).trim();
-        if (!raw) { flags.push(key); return { v:'', flag:'blank' }; }
-        // one cell holding a range feeds the _from half to from-fields and the _to half to to-fields
-        raw = rangeHalf(raw, /_to$/.test(key) ? 'to' : 'from');
-        const p = parseRetailerDate(raw);
-        if (!p.date){ flags.push(key); return { v:raw, flag:'raw' }; }   // keep their value, never blank it
-        const off = dateOffset(key);   // note: a shift is intentional, not a problem
-        const d = off ? addDaysClean(p.date, off) : p.date;
-        return { v:fmtOutput(d, p.hasTime), flag: off ? 'shifted' : '' };
-      };
+  function cvReadSheet(name, rowCap){
+    const ws = cleanWB && cleanWB.Sheets[name];
+    if (!ws || !ws['!ref']) return [];
+    const opts = { header:1, defval:'', raw:false, blankrows:true };
+    let rng = cappedRange(ws);
+    if (rowCap){
+      try {
+        const r = XLSX.utils.decode_range(rng || ws['!ref']);
+        r.e.r = Math.min(r.e.r, r.s.r + rowCap - 1);
+        rng = XLSX.utils.encode_range(r);
+      } catch(e){}
+    }
+    if (rng) opts.range = rng;
+    return XLSX.utils.sheet_to_json(ws, opts);
+  }
 
-      const af = field('available_from'), at = field('available_to');
-      const vf = field('valid_from'),     vt = field('valid_to');
+  // a workbook often carries a cover tab or instructions — open the one that holds dates
+  function cvBestSheet(){
+    const names = cleanWB.SheetNames;
+    if (names.length === 1) return names[0];
+    let best = names[0], bestScore = -1;
+    names.forEach(n => {
+      let score = 0;
+      try {
+        cvReadSheet(n, 40).forEach(row => row.forEach(c => {
+          const s = String(c == null ? '' : c).trim();
+          if (s && s.length < 40 && (parseRetailerDate(s).date || splitRange(s))) score++;
+        }));
+      } catch(e){}
+      if (score > bestScore){ bestScore = score; best = n; }
+    });
+    return best;
+  }
 
-      return {
-        flyer_type_id: ftRaw || fallbackFtype,
-        name: name,
-        available_from: af.v, available_to: at.v,
-        valid_from: vf.v,     valid_to: vt.v,
-        _src: r.srcRow,
-        _flags: { name: nmCol && !name, available_from: af.flag, available_to: at.flag,
-                  valid_from: vf.flag, valid_to: vt.flag },
-        _needs: flags.length > 0
-      };
+  function cvOpenSheet(name){
+    cvSheetName = name;
+    cleanGrid = trimGrid(cvReadSheet(name));
+    cvLoadGrid();
+  }
+
+  function cvSplitLine(line){
+    // rows copied from Excel / Sheets are tab-separated — commas inside a cell ("Oct 5, 2026") are data
+    return line.indexOf('\t') > -1 ? line.split('\t').map(v => v.trim()) : parseCSVLine(line);
+  }
+  function parseRaw(){
+    const raw = $id('raw-input').value.replace(/\s+$/,'');
+    if (!raw.trim()){ showToast('Paste their rows first'); return; }
+    const lines = raw.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2){ showToast('Paste the header row and at least one row of dates'); return; }
+    cleanWB = null; cvSheetName = '';
+    cleanGrid = trimGrid(lines.map(l => cvSplitLine(l).map(v => v.replace(/^"|"$/g,'').trim())));
+    cvSource = { name:'Pasted rows', size:0, kind:'TXT' };
+    $id('cv-paste').hidden = true;
+    cvLoadGrid();
+  }
+
+  function loadSample(){
+    const y = new Date().getFullYear() + 1;
+    const f = d => (d.getMonth()+1) + '/' + d.getDate() + '/' + String(d.getFullYear()).slice(2);
+    const rows = [
+      ['Sample Retailer — ' + y + ' Circular Schedule', '', '', '', '', ''],
+      ['Dates subject to change', '', '', '', '', ''],
+      ['', '', '', '', '', ''],
+      ['Event', 'Ad Version', 'In-Home Dates', 'Print Due', 'Pages', 'Notes']
+    ];
+    const events = ['New Year Savings','Winter Clearance','Valentine’s Day','Presidents’ Day','Spring Preview','St Patrick’s Day','Easter Kickoff','Spring Home'];
+    let d = new Date(y, 0, 7);
+    events.forEach((ev, i) => {
+      rows.push([ev, i % 3 === 2 ? 'B' : 'A', f(d) + ' - ' + f(addDaysClean(d, 13)), f(addDaysClean(d, -21)),
+                 i % 2 ? '8' : '12', i === 2 ? 'Includes insert' : '']);
+      d = addDaysClean(d, 14);
+    });
+    rows.push(['', '', '', '', '', '']);
+    rows.push(['* All dates are in-home dates', '', '', '', '', '']);
+    cleanWB = null; cvSheetName = '';
+    cleanGrid = trimGrid(rows);
+    cvSource = { name:'Sample retailer schedule', size:0, kind:'XLSX' };
+    cvLoadGrid();
+    showToast('Sample loaded — try clicking a column in their sheet');
+  }
+
+  function cvLoadGrid(){
+    invalidateCleanCaches();
+    headerRowIdx = guessHeaderRow();
+    cvHdrPick = false; cvActive = null; cvFilter = 'all'; cvStale = false;
+    cvSkipDateless = false; $id('cv-skip').checked = false;
+    if (editClean) toggleEdit('clean');
+    editedClean = false;
+    cvAutoMap();
+    cvRenderFile();
+    cvRefresh(true);
+    setTimeout(() => cvGo('cv-step2'), 60);
+  }
+
+  function resetConverter(){
+    cleanWB = null; cleanGrid = []; cleanRows = []; cvSheetName = '';
+    invalidateCleanCaches();
+    fmap = cvBlankMap(); cvHow = {}; cvWarn = {}; cvTplName = ''; cvActive = null;
+    if (editClean) toggleEdit('clean');
+    editedClean = false;
+    $id('cv-empty').hidden = false; $id('cv-file').hidden = true;
+    $id('cv-step2').hidden = true;
+    $id('clean-results').style.display = 'none';
+    $id('raw-input').value = '';
+    cvSteps();
+    cvGo('cv-step1');
+  }
+
+  function cvRenderFile(){
+    $id('cv-empty').hidden = true; $id('cv-file').hidden = false; $id('cv-step2').hidden = false;
+    $id('cv-file-ic').textContent = cvSource.kind || 'XLSX';
+    $id('cv-file-name').textContent = cvSource.name + (cvSheetName && cleanWB && cleanWB.SheetNames.length > 1 ? ' — ' + cvSheetName : '');
+    const sheets = cleanWB ? cleanWB.SheetNames : [];
+    $id('cv-file-sub').textContent = [
+      cvSource.size ? fmtBytes(cvSource.size) : '',
+      sheets.length > 1 ? sheets.length + ' sheets' : '',
+      cleanDataRows().length + ' rows of data',
+      trimNote ? trimNote.replace(/;$/,'').trim() : ''
+    ].filter(Boolean).join(' · ');
+    $id('cv-sheets').innerHTML = sheets.length > 1
+      ? '<span class="cv-sheets-l">Sheet</span>' + sheets.map(n =>
+          `<button class="cv-sheet${n === cvSheetName ? ' active' : ''}" data-sheet="${esc(n)}" onclick="cvOpenSheet(this.dataset.sheet)">${esc(n)}</button>`).join('')
+      : '';
+    cvRenderTplUI();
+  }
+
+  function cvGo(id){
+    const el = $id(id);
+    if (el && el.offsetParent !== null) el.scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+
+  /* ---------- automatic matching ---------- */
+  function cvAutoMap(){
+    const headers = cleanHeaders();
+    const keepFt = (fmap.flyer_type_id && fmap.flyer_type_id.fixed) || '1000';
+    fmap = cvBlankMap(); fmap.flyer_type_id.fixed = keepFt;
+    cvHow = {}; cvTplName = '';
+    if (!headers.length) return;
+
+    const tpl = cvFindTpl(headers);
+    if (tpl){ cvApplyTpl(tpl, true); return; }
+
+    const ci = cvColInfo();
+    const rangeCols = headers.filter(isRangeColumn);
+    const dateCols  = cvDateColumns();
+    const looksUndated = h => ci[h] && ci[h].filled > 0 && ci[h].dates / ci[h].filled < 0.2;
+
+    // 1. by header name — "In-Home Dates", "Sale Start", "Ad Live"…
+    CV_DATES.forEach(t => {
+      const scored = autoPickScored(t, headers);
+      let pick = scored.col;
+      if (pick && looksUndated(pick)) pick = '';                 // the header says date, the values don't
+      if (rangeCols.length === 1 && scored.score < 90) pick = rangeCols[0];
+      if (!pick && /_to$/.test(t)){
+        const fp = fmap[t.replace(/_to$/, '_from')];
+        if (fp.src === 'col' && rangeCols.indexOf(fp.col) > -1) pick = fp.col;
+      }
+      if (pick){ fmap[t].src = 'col'; fmap[t].col = pick; cvHow[t] = 'auto'; }
     });
 
+    // 2. nothing matched by name — fall back to the columns whose values are dates
+    if (!CV_DATES.some(k => fmap[k].src === 'col')){
+      const set = (k, col) => { fmap[k].src = 'col'; fmap[k].col = col; cvHow[k] = 'auto'; };
+      const plain = dateCols.filter(c => rangeCols.indexOf(c) === -1);
+      if (rangeCols.length){ CV_DATES.forEach(k => set(k, rangeCols[0])); }
+      else if (plain.length >= 2){ set('valid_from', plain[0]); set('valid_to', plain[1]); }
+      else if (plain.length === 1){ set('valid_from', plain[0]); }
+    }
+
+    // 3. name and flyer type
+    const nm = cvPickName(headers, dateCols, rangeCols);
+    if (nm){ fmap.name.src = 'col'; fmap.name.col = nm; }
+    cvHow.name = 'auto';
+    const ft = autoPickScored('flyer_type_id', headers);
+    if (ft.col && ft.score >= 90 && ci[ft.col] && ci[ft.col].filled){
+      fmap.flyer_type_id.src = 'col'; fmap.flyer_type_id.col = ft.col; cvHow.flyer_type_id = 'auto';
+    }
+
+    cvFillDerived();
+  }
+
+  // the name column should read like a name: "Week 3 Savings" beats a bare "Week #" counter
+  const CV_NAME_WORDS = ['promoname','eventname','adname','flyername','circularname','campaign','theme','circular','event','promo','promotion','title','name','description','adtitle','version','week'];
+  function cvPickName(headers, dateCols, rangeCols){
+    const ci = cvColInfo(), rows = cleanDataRows().slice(0, 40);
+    let best = '', bestScore = 0;
+    headers.forEach(h => {
+      const info = ci[h];
+      if (!info || !info.filled || dateCols.indexOf(h) > -1 || rangeCols.indexOf(h) > -1) return;
+      const n = norm(h);
+      let score = autoPickScored('name', [h]).score;
+      const w = CV_NAME_WORDS.findIndex(x => n === x || n.indexOf(x) > -1);
+      if (w > -1) score = Math.max(score, 95 - w * 2);
+      if (!score) return;
+      let numeric = 0, texty = 0;
+      rows.forEach(r => {
+        const v = String(r.cells[info.idx] == null ? '' : r.cells[info.idx]).trim();
+        if (!v) return;
+        if (/^[#\d\s.,-]+$/.test(v)) numeric++; else if (/[a-z]{3}/i.test(v)) texty++;
+      });
+      if (numeric > texty) score -= 45;                    // a counter, not a name
+      if (info.filled < rows.length * 0.5) score -= 15;    // mostly empty
+      if (score > bestScore){ bestScore = score; best = h; }
+    });
+    return bestScore >= 45 ? best : '';
+  }
+
+  // FAdmin needs all four dates. Retailers usually send one pair — fill the rest from it.
+  function cvFillDerived(){
+    CV_DATES.forEach(k => {
+      const m = fmap[k];
+      if (m.src !== 'blank' || cvHow[k] === 'user') return;
+      const p = CV_PARTNER[k];
+      if (fmap[p].src === 'col' || (fmap[p].src === 'same' && fmap[p].ref !== k)){
+        m.src = 'same'; m.ref = p; m.off = 0; cvHow[k] = 'derived';
+      }
+    });
+    // still no end date: assume a one-week ad from its start, and say it's a guess
+    ['available_to','valid_to'].forEach(k => {
+      const m = fmap[k];
+      if (m.src !== 'blank' || cvHow[k] === 'user') return;
+      const start = CV_PAIR[k];
+      if (fmap[start].src !== 'blank'){ m.src = 'same'; m.ref = start; m.off = 6; cvHow[k] = 'guess'; }
+    });
+  }
+
+  function cvRefersTo(from, target, depth){
+    depth = depth || 0;
+    const m = fmap[from];
+    if (!m || m.src !== 'same' || depth > 5) return false;
+    return m.ref === target || cvRefersTo(m.ref, target, depth + 1);
+  }
+
+  /* ---------- turning one of their rows into one FAdmin row ---------- */
+  function cvResolveDate(row, key, depth){
+    depth = depth || 0;
+    const m = fmap[key];
+    if (m.src === 'same'){
+      if (!m.ref || depth > 4) return { flag:'unmapped' };
+      const b = cvResolveDate(row, m.ref, depth + 1);
+      if (!b.date) return { flag: b.flag === 'unmapped' ? 'unmapped' : 'blank' };
+      return { date: m.off ? addDaysClean(b.date, m.off) : b.date, hasTime:b.hasTime, flag:'derived' };
+    }
+    if (m.src === 'col' && m.col){
+      const raw = String(cellAt(row, m.col)).trim();
+      if (!raw) return { flag:'blank' };
+      const half = rangeHalf(raw, /_to$/.test(key) ? 'to' : 'from');
+      const p = parseRetailerDate(half);
+      if (!p.date) return { flag:'raw', raw:half };
+      const hasTime = p.hasTime && !!(p.date.getHours() || p.date.getMinutes() || p.date.getSeconds());
+      return { date: m.off ? addDaysClean(p.date, m.off) : p.date, hasTime, flag: m.off ? 'shifted' : '', raw:raw };
+    }
+    return { flag:'unmapped' };
+  }
+  const cvText = v => String(v == null ? '' : v).replace(/\s*\n+\s*/g, ' ').trim();
+  const cvShort = d => d ? d.toLocaleDateString('en-US', { month:'short', day:'numeric' }) : '';
+  function cvRenderTemplate(tpl, row, dates, i){
+    return String(tpl || '').replace(/\{([^{}]+)\}/g, (all, tok) => {
+      const t = tok.trim();
+      if (t === '#') return String(i + 1);
+      if (/^date$/i.test(t)) return cvShort(dates.available_from.date || dates.valid_from.date);
+      const h = cvHeaderFor(t);
+      return h ? cvText(cellAt(row, h)) : all;
+    }).replace(/\s{2,}/g, ' ').trim();
+  }
+  function cvResolveText(row, key, dates, i){
+    const m = fmap[key];
+    if (m.src === 'col')      return cvText(cellAt(row, m.col));
+    if (m.src === 'fixed')    return String(m.fixed || '').trim();
+    if (m.src === 'template') return cvRenderTemplate(m.template, row, dates, i);
+    if (m.src === 'auto')     return cvShort(dates.available_from.date || dates.valid_from.date);
+    return '';
+  }
+
+  const cvDMY = s => { const m = String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})/); return m ? new Date(+m[3], +m[2]-1, +m[1]) : null; };
+  // what's wrong with a finished row — re-run after hand edits too
+  function cvCheckRow(r){
+    const issues = [];
+    if (!String(r.name || '').trim()) issues.push('no name');
+    if (!String(r.flyer_type_id || '').trim()) issues.push('no flyer type');
+    CV_DATES.forEach(k => {
+      const v = String(r[k] || '').trim();
+      if (!v) issues.push(CV_BY[k].label.toLowerCase() + ' missing');
+      else if (!cvDMY(v)) issues.push(CV_BY[k].label.toLowerCase() + ' isn’t a date we could read');
+    });
+    r._order = {};
+    [['available_from','available_to'],['valid_from','valid_to']].forEach(([a, b]) => {
+      const x = cvDMY(r[a]), y = cvDMY(r[b]);
+      if (x && y && y < x){ issues.push(CV_BY[b].label + ' is before ' + CV_BY[a].label.toLowerCase()); r._order[b] = true; }
+    });
+    r._issues = issues;
+    r._needs = issues.length > 0;
+  }
+
+  function cvBuild(){
+    const rows = cleanDataRows();
+    const stats = {};
+    CV_FIELDS.forEach(f => { stats[f.key] = { ok:0, bad:0, blank:0, sample:null, badSample:null }; });
+    const anyDateCol = CV_DATES.some(k => fmap[k].src === 'col');
+    const ftFallback = String(fmap.flyer_type_id.fixed || '').trim() || '1000';
+    let dateless = 0, skipped = 0;
+    const out = [];
+    rows.forEach(r => {
+      const d = {};
+      CV_DATES.forEach(k => { d[k] = cvResolveDate(r, k); });
+      // nothing readable in any mapped date column: almost always a note or a total
+      const isDateless = anyDateCol && !CV_DATES.some(k => d[k].date || d[k].flag === 'raw');
+      if (isDateless){ dateless++; if (cvSkipDateless){ skipped++; return; } }
+      const row = { _src:r.srcRow, _flags:{} };
+      row.name = cvResolveText(r, 'name', d, out.length);
+      row.flyer_type_id = cvResolveText(r, 'flyer_type_id', d, out.length) || (fmap.flyer_type_id.src === 'col' ? ftFallback : '');
+      // stats describe the real schedule rows; note/total rows are reported on their own
+      const tally = isDateless ? { ok:0, bad:0, blank:0 } : null;
+      CV_DATES.forEach(k => {
+        const x = d[k], st = tally || stats[k];
+        row[k] = x.date ? fmtOutput(x.date, x.hasTime) : (x.flag === 'raw' ? x.raw : '');
+        row._flags[k] = x.flag || '';
+        if (x.date){ st.ok++; if (!st.sample) st.sample = { raw: x.raw || '', out: row[k] }; }
+        else if (x.flag === 'raw'){ st.bad++; if (!st.badSample) st.badSample = { raw:x.raw, row:r.srcRow }; }
+        else st.blank++;
+      });
+      ['name','flyer_type_id'].forEach(k => {
+        const st = tally || stats[k];
+        if (row[k]){ st.ok++; if (!st.sample) st.sample = { out: row[k] }; } else st.blank++;
+      });
+      row._flags.name = !row.name;
+      cvCheckRow(row);
+      out.push(row);
+    });
+    cvStats = { stats, dateless, skipped, srcRows: rows.length };
+    return out;
+  }
+
+  /* ---------- live refresh: every change re-runs the whole conversion ---------- */
+  let cvTimer = null;
+  function cvRefreshSoon(){ clearTimeout(cvTimer); cvTimer = setTimeout(() => cvRefresh(false), 140); }
+  function cvRefresh(rerenderFields){
+    if (!cleanGrid.length) return;
+    detectDateOrder();
+    const rows = cvBuild();
+    if (editedClean) cvStale = true;
+    else { cleanRows = rows; cvStale = false; }
+    if (rerenderFields) cvRenderFields(); else cvUpdateSamples();
+    cvRenderGrid();
+    cvRenderPickHint();
+    cvRenderAutoNote();
+    $id('clean-results').style.display = 'block';
     renderCleanTable();
+    cvRenderSummary();
+    cvSteps();
+  }
+  function cvRebuild(){
+    editedClean = false;
+    if (editClean) toggleEdit('clean');
+    cvRefresh(false);
+    showToast('Rows rebuilt from the mapping');
+  }
 
-    const attention = cleanRows.filter(r => r._needs).length;
-    document.getElementById('parity').innerHTML =
-      `<span class="${attention ? 'parity-warn' : 'parity-ok'}">${rows.length} rows in → ${cleanRows.length} rows out</span>` +
-      (attention ? ` · ${attention} need a look` : ' · all mapped cleanly') +
-      (blankSkipped ? ` · ${blankSkipped} blank line${blankSkipped>1?'s':''} ignored` : '');
+  /* ---------- the field cards ---------- */
+  function cvSelVal(k){
+    const m = fmap[k];
+    if (m.src === 'col')  return 'col::' + m.col;
+    if (m.src === 'same') return 'same::' + m.ref;
+    return m.src;
+  }
+  function cvOptions(k){
+    const m = fmap[k], hs = cleanHeaders(), ci = cvColInfo(), cur = cvSelVal(k);
+    const opt = (v, label) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+    const cols = hs.filter(h => (ci[h] && ci[h].filled) || h === m.col || cvShowAllCols);
+    let html = '';
+    if (m.src === 'blank' && k !== 'name') html += opt('blank', CV_BY[k].kind === 'date' ? 'Choose where this comes from…' : 'Leave empty');
+    html += '<optgroup label="Their columns">' +
+      cols.map(h => opt('col::' + h, h + (isRangeColumn(h) ? '   (date range)' : ''))).join('') + '</optgroup>';
+    if (k === 'name'){
+      html += '<optgroup label="Or build it">' +
+        opt('auto', 'Start date, e.g. “Jul 9”') + opt('template', 'Combine columns and text…') +
+        opt('fixed', 'Same name on every row…') + '</optgroup>';
+    } else if (k === 'flyer_type_id'){
+      html += '<optgroup label="Or set it">' + opt('fixed', 'Same ID on every row…') + '</optgroup>';
+    } else {
+      const refs = CV_DATES.filter(r => r !== k && !cvRefersTo(r, k));
+      html += '<optgroup label="Or work it out">' + refs.map(r => opt('same::' + r, 'Same as ' + CV_BY[r].label + ' (± days)')).join('') +
+        (m.src !== 'blank' ? opt('blank', 'Leave empty') : '') + '</optgroup>';
+    }
+    return html;
+  }
+  function cvTokenChips(){
+    const ci = cvColInfo();
+    const cols = cleanHeaders().filter(h => ci[h] && ci[h].filled && cvDateColumns().indexOf(h) === -1).slice(0, 14);
+    return cols.map(h => `<button type="button" class="cvf-tok" data-tok="${esc(h)}" title="Insert {${esc(h)}}">+ ${esc(h)}</button>`).join('') +
+      '<button type="button" class="cvf-tok" data-tok="date" title="The start date, e.g. Jul 9">+ start date</button>' +
+      '<button type="button" class="cvf-tok" data-tok="#" title="1, 2, 3…">+ row number</button>';
+  }
+  function cvRenderFields(){
+    const host = $id('cv-fields');
+    host.innerHTML = CV_FIELDS.map(f => {
+      const k = f.key, m = fmap[k];
+      const stepper = f.kind === 'date' && m.src !== 'blank'
+        ? `<div class="cvf-step${m.off ? ' on' : ''}" title="Shift by days — e.g. −2 for an ad that previews two days early">
+             <button type="button" aria-label="One day earlier" onclick="cvNudge('${k}',-1)">−</button>
+             <input type="text" inputmode="numeric" value="${m.off > 0 ? '+' + m.off : m.off}" aria-label="Shift ${f.label} by days"
+                    onchange="cvSetOff('${k}', this.value)" onfocus="this.select()">
+             <button type="button" aria-label="One day later" onclick="cvNudge('${k}',1)">+</button><i>d</i>
+           </div>` : '';
+      let extra = '';
+      if (m.src === 'fixed') extra =
+        `<input class="cvf-in" value="${esc(m.fixed)}" placeholder="${k === 'name' ? 'e.g. Weekly Ad' : 'e.g. 1000'}"
+                aria-label="${f.label} for every row" oninput="cvSetText('${k}','fixed',this.value)">`;
+      if (m.src === 'template') extra =
+        `<input class="cvf-in" id="cvt-${k}" value="${esc(m.template)}" placeholder="e.g. {Event} – {Ad Version}"
+                aria-label="Name pattern" oninput="cvSetText('${k}','template',this.value)">
+         <div class="cvf-toks" data-k="${k}">${cvTokenChips()}</div>`;
+      if (k === 'flyer_type_id' && m.src === 'col') extra =
+        `<label class="cvf-fb">When their cell is empty, use
+           <input class="cvf-in sm" value="${esc(m.fixed)}" oninput="cvSetText('flyer_type_id','fixed',this.value)"></label>`;
+      return `<div class="cvf${cvActive === k ? ' active' : ''}" data-k="${k}" style="--c:${f.color}">
+        <div class="cvf-top">
+          <span class="cvf-name">${f.label}<code class="cvf-key">${k}</code></span>
+          <span class="cvf-badge" id="cvb-${k}"></span>
+        </div>
+        <div class="cvf-hint">${f.hint}</div>
+        <div class="cvf-ctrl">
+          <select class="cvf-sel" aria-label="Where ${f.label} comes from" onchange="cvSetSource('${k}', this.value)">${cvOptions(k)}</select>
+          ${stepper}
+          <button type="button" class="cvf-pick" title="Pick its column in their sheet" aria-label="Pick ${f.label} from their sheet"
+                  onclick="cvStartPick('${k}')">${ICON_TARGET}</button>
+        </div>
+        ${extra ? '<div class="cvf-extra">' + extra + '</div>' : ''}
+        <div class="cvf-sample" id="cvs-${k}"></div>
+      </div>`;
+    }).join('');
+    cvUpdateSamples();
+  }
 
-    document.getElementById('clean-results').style.display = 'block';
-    document.getElementById('clean-results').scrollIntoView({ behavior:'smooth', block:'start' });
+  function cvUpdateSamples(){
+    const S = cvStats.stats || {};
+    cvWarn = {};
+    CV_FIELDS.forEach(f => {
+      const k = f.key, m = fmap[k], st = S[k] || { ok:0, bad:0, blank:0 };
+      const el = $id('cvs-' + k), b = $id('cvb-' + k);
+      if (!el || !b) return;
+      const total = st.ok + st.bad + st.blank;
+      let html = '', badge = '', cls = '';
+      const how = cvHow[k];
+      const okBadge = how === 'auto' ? 'Matched' : how === 'template' ? 'Saved mapping' : '✓ Set';
+      if (f.kind === 'date'){
+        if (m.src === 'blank'){
+          html = '<span class="bad">Not set — pick a column, or base it on another date</span>';
+          badge = 'Needs you'; cls = 'warn';
+        } else if (m.src === 'same'){
+          const off = m.off ? ` ${m.off > 0 ? '+' : '−'} ${Math.abs(m.off)} day${Math.abs(m.off) > 1 ? 's' : ''}` : '';
+          html = `${esc(CV_BY[m.ref].label)}${off}` + (st.sample ? ` → <b>${esc(st.sample.out)}</b>` : ' <span class="bad">· that date isn’t set</span>');
+          if (how === 'guess'){ badge = 'Guess — check'; cls = 'warn'; html += ' <span class="cvf-note">assumes a 7-day ad</span>'; }
+          else if (how === 'derived'){ badge = 'Copied'; cls = 'info'; }
+          else { badge = st.sample ? okBadge : 'Check'; cls = st.sample ? 'ok' : 'warn'; }
+        } else {
+          if (st.sample){
+            html = `<span class="raw">${esc(String(st.sample.raw).slice(0, 30))}</span> → <b>${esc(st.sample.out)}</b>` +
+                   (isRangeColumn(m.col) ? ` <span class="cvf-note">${/_to$/.test(k) ? 'end' : 'start'} of range</span>` : '');
+          }
+          if (st.bad) html += `${html ? ' ' : ''}<span class="bad">· ${st.bad} of ${total} can’t be read${st.badSample ? ' (e.g. “' + esc(String(st.badSample.raw).slice(0, 18)) + '”)' : ''}</span>`;
+          else if (!st.sample) html = '<span class="bad">This column is empty</span>';
+          else if (st.blank) html += ` <span class="cvf-note">· ${st.blank} empty</span>`;
+          const bad = st.bad || !st.ok;
+          badge = bad ? 'Check' : okBadge; cls = bad ? 'warn' : 'ok';
+        }
+      } else {
+        if (m.src === 'blank'){ html = 'Left empty'; badge = 'Needs you'; cls = 'warn'; }
+        else {
+          const what = m.src === 'auto' ? 'From the start date' : m.src === 'fixed' ? 'Same on every row' :
+                       m.src === 'template' ? 'Built from your pattern' : '';
+          html = (what ? esc(what) + (st.sample ? ' — ' : '') : 'e.g. ') + (st.sample ? `<b>${esc(String(st.sample.out).slice(0, 40))}</b>` : '');
+          if (!st.sample) html = '<span class="bad">' + (m.src === 'fixed' ? 'Type a value' : m.src === 'template' ? 'Type a pattern, or tap a column below' : 'Comes out empty') + '</span>';
+          else if (st.blank) html += ` <span class="bad">· ${st.blank} empty</span>`;
+          const bad = !st.ok || (st.blank && k === 'name');
+          badge = bad ? 'Check' : (m.src === 'auto' || m.src === 'fixed' ? (how === 'template' ? 'Saved mapping' : 'Default') : okBadge);
+          cls = bad ? 'warn' : (badge === 'Default' ? 'info' : 'ok');
+        }
+      }
+      if (cls === 'warn') cvWarn[k] = true;
+      el.innerHTML = html;
+      b.textContent = badge; b.className = 'cvf-badge ' + cls;
+    });
+  }
+
+  function cvRenderAutoNote(){
+    const el = $id('cv-auto-note');
+    const warn = Object.keys(cvWarn).length;
+    let s = cvTplName ? `Using your saved mapping for <b>${esc(cvTplName)}</b>. ` : '';
+    s += warn
+      ? `<span class="w">${warn} field${warn > 1 ? 's need' : ' needs'} a look.</span> Choose a source from its dropdown, or click the column in their sheet.`
+      : 'Every field is filled in — check the samples, then download below.';
+    if (dateAmbiguous && dateMode === 'auto')
+      s += ` <br>Their dates (like 03/04) could be read either way — reading <b>month first</b>. <button class="cv-link" onclick="cvOpenOptions()">Change</button>`;
+    el.innerHTML = s;
+  }
+  function cvOpenOptions(){ const d = $id('cv-more'); d.open = true; d.scrollIntoView({ behavior:'smooth', block:'center' }); }
+
+  /* ---------- changing the mapping ---------- */
+  function cvSetSource(k, v){
+    const m = fmap[k];
+    if (v.indexOf('col::') === 0){ m.src = 'col'; m.col = v.slice(5); }
+    else if (v.indexOf('same::') === 0){ m.src = 'same'; m.ref = v.slice(6); }
+    else {
+      m.src = v;
+      if (v === 'template' && !m.template) m.template = fmap.name.src === 'col' ? '{' + fmap.name.col + '}' : '';
+      if (v === 'fixed' && !m.fixed && k === 'flyer_type_id') m.fixed = '1000';
+    }
+    cvHow[k] = 'user';
+    cvAfterAssign(k);
+    if (v === 'template' || v === 'fixed') setTimeout(() => {
+      const inp = document.querySelector(`.cvf[data-k="${k}"] .cvf-in`); if (inp) inp.focus();
+    }, 0);
+  }
+  function cvAssignCol(k, col){
+    fmap[k].src = 'col'; fmap[k].col = col;
+    cvHow[k] = 'user';
+    cvAfterAssign(k);
+    showToast(CV_BY[k].label + ' ← ' + col);
+  }
+  function cvUnuseCol(col){
+    CV_FIELDS.forEach(f => {
+      const m = fmap[f.key];
+      if (m.src === 'col' && m.col === col){
+        m.src = f.key === 'name' ? 'auto' : f.key === 'flyer_type_id' ? 'fixed' : 'blank';
+        if (f.key === 'flyer_type_id' && !m.fixed) m.fixed = '1000';
+        delete cvHow[f.key];
+      }
+    });
+    cvAfterAssign(null);
+  }
+  function cvAfterAssign(k){
+    const m = k ? fmap[k] : null;
+    // a "7/9 – 7/22" column on a start field fills its end field too
+    if (m && m.src === 'col' && /_from$/.test(k) && isRangeColumn(m.col)){
+      const to = CV_PAIR[k];
+      if (cvHow[to] !== 'user' || fmap[to].src === 'blank'){ fmap[to].src = 'col'; fmap[to].col = m.col; cvHow[to] = 'auto'; }
+    }
+    // anything that was worked out automatically gets worked out again
+    CV_DATES.forEach(x => { if (x !== k && (cvHow[x] === 'derived' || cvHow[x] === 'guess')){ fmap[x].src = 'blank'; fmap[x].off = 0; delete cvHow[x]; } });
+    cvFillDerived();
+    cvActive = null;
+    cvRefresh(true);
+  }
+  function cvSetText(k, which, v){
+    fmap[k][which] = v;
+    if (cvHow[k] !== 'template') cvHow[k] = 'user';
+    cvRefreshSoon();
+  }
+  function cvNudge(k, d){
+    fmap[k].off = (parseInt(fmap[k].off, 10) || 0) + d;
+    cvHow[k] = 'user';
+    cvRefresh(true);
+    const inp = document.querySelector(`.cvf[data-k="${k}"] .cvf-step button:${d < 0 ? 'first-of-type' : 'nth-of-type(2)'}`);
+    if (inp) inp.focus();
+  }
+  function cvSetOff(k, v){
+    const n = parseInt(String(v).replace(/[−–]/g, '-').replace(/[^\d-]/g, ''), 10);
+    fmap[k].off = isNaN(n) ? 0 : Math.max(-60, Math.min(60, n));
+    cvHow[k] = 'user';
+    cvRefresh(true);
+  }
+
+  // template chips: click to insert {Column} at the cursor
+  $id('cv-fields').addEventListener('mousedown', e => {
+    const t = e.target.closest('.cvf-tok'); if (!t) return;
+    e.preventDefault();                                  // keep the caret in the pattern box
+    const k = t.parentElement.dataset.k, inp = $id('cvt-' + k);
+    if (!inp) return;
+    const tok = '{' + t.dataset.tok + '}';
+    const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, b = inp.selectionEnd != null ? inp.selectionEnd : a;
+    const before = inp.value.slice(0, a), after = inp.value.slice(b);
+    const sp = before && !/\s$/.test(before) ? ' ' : '';
+    inp.value = before + sp + tok + after;
+    const pos = (before + sp + tok).length;
+    inp.focus(); inp.setSelectionRange(pos, pos);
+    cvSetText(k, 'template', inp.value);
+  });
+
+  /* ---------- picking a column straight from their sheet ---------- */
+  function cvStartPick(k){
+    cvActive = (k && cvActive !== k) ? k : null;
+    cvHdrPick = false;
+    document.querySelectorAll('#cv-fields .cvf').forEach(c => c.classList.toggle('active', c.dataset.k === cvActive));
+    cvRenderGrid(); cvRenderPickHint();
+    if (cvActive && window.innerWidth < 900) $id('cv-sheetpane').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+  function cvRenderPickHint(){
+    const el = $id('cv-pick-hint');
+    if (cvHdrPick){
+      el.className = 'cv-pick-hint on'; el.style.setProperty('--c', '#0071E3');
+      el.innerHTML = 'Click the row that holds their <b>column names</b>. <button class="cv-link" onclick="cvToggleHdrPick()">Cancel</button>';
+    } else if (cvActive){
+      const f = CV_BY[cvActive];
+      el.className = 'cv-pick-hint on'; el.style.setProperty('--c', f.color);
+      el.innerHTML = `Now click the column that holds <b>${f.label}</b>. <button class="cv-link" onclick="cvStartPick(null)">Cancel</button>`;
+    } else {
+      el.className = 'cv-pick-hint'; el.style.removeProperty('--c');
+      el.innerHTML = 'Their sheet — <b>click a column</b> to choose what it becomes, or <b>drag it</b> onto a field.';
+    }
+  }
+  function cvColFields(h){
+    return CV_FIELDS.filter(f => {
+      const m = fmap[f.key];
+      if (m.src === 'col') return m.col === h;
+      if (m.src === 'template') return (m.template.match(/\{([^{}]+)\}/g) || []).some(t => cvHeaderFor(t.slice(1, -1).trim()) === h);
+      return false;
+    });
+  }
+  function cvColLetter(i){ let s = ''; i++; while (i > 0){ const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
+
+  const CV_GRID_ROWS = 8, CV_GRID_COLS = 60;
+  function cvRenderGrid(){
+    const t = $id('cv-grid'), foot = $id('cv-grid-foot');
+    if (!t) return;
+    t.classList.toggle('hdrpick', cvHdrPick);
+    t.classList.toggle('picking', !!cvActive && !cvHdrPick);
+    if (cvActive) t.style.setProperty('--pc', CV_BY[cvActive].color);
+
+    if (cvHdrPick){
+      const n = Math.min(cleanGrid.length, 15);
+      let width = 0;
+      for (let i = 0; i < n; i++) width = Math.max(width, rowCells(i).length);
+      width = Math.min(width, 14);
+      let body = '';
+      for (let i = 0; i < n; i++){
+        const cells = rowCells(i).slice(0, width);
+        while (cells.length < width) cells.push('');
+        body += `<tr data-r="${i}" class="${i === headerRowIdx ? 'hdr' : (i < headerRowIdx ? 'pre' : '')}"><td class="rn">${i + 1}</td>` +
+          cells.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>';
+      }
+      t.innerHTML = '<thead><tr><th class="rn"></th>' +
+        Array.from({ length:width }, (_, c) => `<th><div class="cv-th plain">${cvColLetter(c)}</div></th>`).join('') +
+        '</tr></thead><tbody>' + body + '</tbody>';
+      foot.innerHTML = `The highlighted row is used for column names now. <button class="cv-link" onclick="cvToggleHdrPick()">Cancel</button>`;
+      return;
+    }
+
+    const hs = cleanHeaders(), ci = cvColInfo();
+    let cols = hs.map((h, i) => ({ h, i })).filter(x => cvShowAllCols || (ci[x.h] && ci[x.h].filled) || cvColFields(x.h).length);
+    const hidden = hs.length - cols.length;
+    const capped = cols.length > CV_GRID_COLS;
+    cols = cols.slice(0, CV_GRID_COLS);
+    const rows = cleanDataRows().slice(0, CV_GRID_ROWS);
+    const tinted = h => { const fs = cvColFields(h); return fs.length ? ` class="m" style="--c:${fs[0].color}"` : ''; };
+
+    t.innerHTML = '<thead><tr><th class="rn">row</th>' + cols.map(({ h }) => {
+      const fs = cvColFields(h);
+      return `<th${tinted(h)}><div class="cv-th" draggable="true" tabindex="0" role="button" data-col="${esc(h)}"
+                 title="${esc(h)} — click to choose what it becomes, or drag onto a field">
+          <span class="cv-th-name">${esc(h)}${isRangeColumn(h) ? ' <span class="cv-rng" title="Holds a date range — splits into start and end">⇄</span>' : ''}</span>
+          <span class="cv-th-tags">${fs.length ? fs.map(f => `<span class="cv-tag" style="--c:${f.color}">${f.label}</span>`).join('') : '<span class="cv-th-add">+ use this column</span>'}</span>
+        </div></th>`;
+    }).join('') + '</tr></thead><tbody>' +
+      rows.map(r => `<tr><td class="rn">${r.srcRow}</td>` + cols.map(({ h, i }) => `<td${tinted(h)}>${esc(r.cells[i])}</td>`).join('') + '</tr>').join('') +
+      '</tbody>';
+
+    const n = cleanDataRows().length;
+    foot.innerHTML = `Column names from <b>row ${headerRowIdx + 1}</b> <button class="cv-link" onclick="cvToggleHdrPick()">change</button>` +
+      ` · showing ${rows.length} of <b>${n}</b> rows · ${hs.length} columns` +
+      (hidden && !cvShowAllCols ? ` · ${hidden} empty hidden <button class="cv-link" onclick="cvToggleAllCols()">show</button>` : '') +
+      (cvShowAllCols ? ` <button class="cv-link" onclick="cvToggleAllCols()">hide empty columns</button>` : '') +
+      (capped ? ` · first ${CV_GRID_COLS} shown — every column is in the dropdowns` : '');
+  }
+  function cvToggleAllCols(){ cvShowAllCols = !cvShowAllCols; cvRenderFields(); cvRenderGrid(); }
+  function cvToggleHdrPick(){ cvHdrPick = !cvHdrPick; cvActive = null; document.querySelectorAll('#cv-fields .cvf.active').forEach(c => c.classList.remove('active')); cvRenderGrid(); cvRenderPickHint(); }
+  function cvSetHeaderRow(i){
+    headerRowIdx = i; cvHdrPick = false;
+    invalidateCleanCaches();
+    cvAutoMap();
+    cvRenderFile();
+    cvRefresh(true);
+    showToast('Column names now taken from row ' + (i + 1));
+  }
+
+  (function wireGrid(){
+    const t = $id('cv-grid'), fields = $id('cv-fields');
+    t.addEventListener('click', e => {
+      if (cvHdrPick){ const tr = e.target.closest('tr[data-r]'); if (tr) cvSetHeaderRow(+tr.dataset.r); return; }
+      const th = e.target.closest('.cv-th[data-col]'); if (!th) return;
+      if (cvActive){ cvAssignCol(cvActive, th.dataset.col); return; }
+      cvOpenColMenu(th.dataset.col, th);
+    });
+    t.addEventListener('keydown', e => {
+      const th = e.target.closest('.cv-th[data-col]');
+      if (th && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); th.click(); }
+    });
+    t.addEventListener('dragstart', e => {
+      const th = e.target.closest('.cv-th[data-col]'); if (!th) return;
+      e.dataTransfer.setData('text/x-cv-col', th.dataset.col);
+      e.dataTransfer.setData('text/plain', th.dataset.col);
+      e.dataTransfer.effectAllowed = 'copyLink';
+      document.body.classList.add('cv-dragging');
+    });
+    t.addEventListener('dragend', () => {
+      document.body.classList.remove('cv-dragging');
+      fields.querySelectorAll('.cvf.drop').forEach(c => c.classList.remove('drop'));
+    });
+    const isCol = e => Array.from(e.dataTransfer.types || []).indexOf('text/x-cv-col') > -1;
+    fields.addEventListener('dragover', e => {
+      const card = e.target.closest('.cvf'); if (!card || !isCol(e)) return;
+      e.preventDefault();
+      fields.querySelectorAll('.cvf.drop').forEach(c => { if (c !== card) c.classList.remove('drop'); });
+      card.classList.add('drop');
+    });
+    fields.addEventListener('dragleave', e => {
+      const card = e.target.closest('.cvf');
+      if (card && !card.contains(e.relatedTarget)) card.classList.remove('drop');
+    });
+    fields.addEventListener('drop', e => {
+      const card = e.target.closest('.cvf'); if (!card) return;
+      const col = e.dataTransfer.getData('text/x-cv-col'); if (!col) return;
+      e.preventDefault(); e.stopPropagation();
+      card.classList.remove('drop');
+      document.body.classList.remove('cv-dragging');
+      cvAssignCol(card.dataset.k, col);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if ($id('cv-pop')){ cvCloseMenu(); return; }
+      if (cvActive) cvStartPick(null);
+      else if (cvHdrPick) cvToggleHdrPick();
+    });
+  })();
+
+  function cvOpenColMenu(col, anchor){
+    cvCloseMenu();
+    const on = cvColFields(col).map(f => f.key);
+    const pop = document.createElement('div');
+    pop.className = 'cv-pop'; pop.id = 'cv-pop'; pop.setAttribute('role', 'menu');
+    pop.innerHTML = `<div class="cv-pop-h">Use <b>${esc(col)}</b> as…</div>` +
+      CV_FIELDS.map(f => `<button type="button" role="menuitem" data-k="${f.key}" style="--c:${f.color}" class="${on.indexOf(f.key) > -1 ? 'on' : ''}">
+          <span class="dot"></span>${f.label}${on.indexOf(f.key) > -1 ? '<span class="ck">✓</span>' : ''}</button>`).join('') +
+      (on.length ? '<button type="button" role="menuitem" data-k="" class="off">Don’t use this column</button>' : '');
+    document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + 'px';
+    pop.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      cvCloseMenu();
+      if (b.dataset.k) cvAssignCol(b.dataset.k, col); else cvUnuseCol(col);
+    });
+    pop.addEventListener('keydown', e => {
+      const items = Array.from(pop.querySelectorAll('button')), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown'){ e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+      if (e.key === 'ArrowUp'){ e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+    });
+    const first = pop.querySelector('button'); if (first) first.focus({ preventScroll:true });
+    setTimeout(() => document.addEventListener('mousedown', cvMenuOutside), 0);
+  }
+  function cvMenuOutside(e){ const p = $id('cv-pop'); if (p && !p.contains(e.target)) cvCloseMenu(); }
+  function cvCloseMenu(){ const p = $id('cv-pop'); if (p) p.remove(); document.removeEventListener('mousedown', cvMenuOutside); }
+
+  function cvSteps(){
+    const s = document.querySelectorAll('#cv-steps li');
+    if (!s.length) return;
+    const loaded = cleanGrid.length > 0, warn = Object.keys(cvWarn).length > 0;
+    s[0].className = loaded ? 'done' : 'on';
+    s[1].className = !loaded ? '' : (warn ? 'on' : 'done');
+    s[2].className = loaded && !warn ? 'on' : '';
+  }
+
+  /* ---------- date reading ---------- */
+  function setDateMode(m){
+    dateMode = m;
+    document.querySelectorAll('#date-mode button').forEach(b => b.classList.toggle('active', b.dataset.dm === m));
+    if (cleanGrid.length) cvRefresh(true);
+  }
+  // Scan the mapped date columns: a component over 12 proves which position is the day.
+  function detectDateOrder(){
+    const rows = cleanDataRows();
+    const cols = [...new Set(CV_DATES.filter(k => fmap[k].src === 'col').map(k => fmap[k].col))];
+    let firstOver12 = false, secondOver12 = false, sawSlash = false;
+    rows.forEach(r => cols.forEach(c => {
+      const m = String(cellAt(r, c)).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (!m) return;
+      sawSlash = true;
+      if (+m[1] > 12) firstOver12 = true;
+      if (+m[2] > 12) secondOver12 = true;
+    }));
+    dateAutoGuess = firstOver12 && !secondOver12 ? 'dmy' : (secondOver12 && !firstOver12 ? 'mdy' : '');
+    dateAmbiguous = sawSlash && !dateAutoGuess;
+
+    const hint = $id('date-mode-hint');
+    if (!hint) return;
+    if (dateMode !== 'auto'){
+      hint.innerHTML = `Reading <strong>${dateMode === 'mdy' ? 'month first' : 'day first'}</strong> for every row.`;
+    } else if (!sawSlash){
+      hint.innerHTML = 'No ambiguous dates in their file — they read cleanly.';
+    } else if (dateAutoGuess){
+      hint.innerHTML = `Detected <strong>${dateAutoGuess === 'dmy' ? 'day first' : 'month first'}</strong> from values in their file.`;
+    } else {
+      hint.innerHTML = 'No value is above 12, so these could go either way. Auto reads them <strong>month first</strong> — switch if this retailer writes day first.';
+    }
+  }
+
+  function cvSetSkip(v){
+    cvSkipDateless = !!v;
+    $id('cv-skip').checked = cvSkipDateless;
+    cvRefresh(false);
+  }
+
+  /* ---------- review: summary chips + table ---------- */
+  function cvSetFilter(f){ cvFilter = f; renderCleanTable(); cvRenderSummary(); }
+
+  function cvRenderSummary(){
+    if (cvMode !== 'file') return;
+    const n = cleanRows.length;
+    const needs = cleanRows.filter(r => r._needs).length;
+    const order = cleanRows.filter(r => r._order && Object.keys(r._order).length).length;
+    const seen = {}, dups = new Set();
+    cleanRows.forEach(r => { const x = String(r.name || '').trim().toLowerCase(); if (!x) return; if (seen[x]) dups.add(x); seen[x] = 1; });
+    const st = cvStats;
+    $id('parity').innerHTML =
+      `<span class="${needs ? 'parity-warn' : 'parity-ok'}">${n} row${n === 1 ? '' : 's'}</span> from ${st.srcRows || 0} in their sheet` +
+      (blankSkipped ? ` · ${blankSkipped} blank line${blankSkipped > 1 ? 's' : ''} ignored` : '') +
+      (st.skipped ? ` · ${st.skipped} without dates skipped` : '') +
+      `<span id="edited-clean" class="span-note">${editedClean ? ' · edited by hand' : ''}</span>`;
+    if (cvFilter === 'needs' && !needs) cvFilter = 'all';
+    let chips = `<button class="cv-chip${cvFilter === 'all' ? ' on' : ''}" onclick="cvSetFilter('all')">All rows <b>${n}</b></button>`;
+    chips += needs
+      ? `<button class="cv-chip warn${cvFilter === 'needs' ? ' on' : ''}" onclick="cvSetFilter('needs')">Need a look <b>${needs}</b></button>`
+      : (n ? '<span class="cv-chip ok static">✓ Every row is complete</span>' : '');
+    if (order) chips += `<span class="cv-chip warn static" title="An end date earlier than its start — often a day/month mix-up">${order} end before they start</span>`;
+    if (dups.size) chips += `<span class="cv-chip static" title="${esc([...dups].slice(0, 4).join(', '))}">${dups.size} repeated name${dups.size > 1 ? 's' : ''}</span>`;
+    if (st.dateless && !cvSkipDateless)
+      chips += `<button class="cv-chip sugg" onclick="cvSetSkip(true)">${st.dateless} row${st.dateless > 1 ? 's have' : ' has'} no dates (notes, totals…) — <u>skip ${st.dateless > 1 ? 'them' : 'it'}</u></button>`;
+    if (cvSkipDateless && st.skipped)
+      chips += `<button class="cv-chip" onclick="cvSetSkip(false)">${st.skipped} row${st.skipped > 1 ? 's' : ''} without dates skipped — <u>bring back</u></button>`;
+    $id('cv-chips').innerHTML = chips;
+    $id('cv-stale').hidden = !cvStale;
+  }
+
+  /* the converter's summary line, recomputed after hand edits */
+  function updateCleanSummary(){
+    if (cvMode === 'file'){
+      cleanRows.forEach(r => { if (r._issues !== undefined || r._src === 'added') cvCheckRow(r); });
+      cvRenderSummary();
+      return;
+    }
+    const el = $id('parity');
+    if (!el) return;
+    const added = cleanRows.filter(r => r._src === 'added').length;
+    el.innerHTML = `<span class="parity-ok">${cleanRows.length} rows</span>` +
+      (added ? ` · ${added} added by hand` : '') +
+      `<span id="edited-clean" class="span-note">${editedClean ? ' · edited by hand' : ''}</span>`;
+  }
+  function cvDefaultFtype(){
+    if (cvMode === 'cal') return ($id('cal-ftype').value || '1000').trim() || '1000';
+    return String(fmap.flyer_type_id.fixed || '').trim() || '1000';
   }
 
   function renderCleanTable(){
-    const cbody = document.getElementById('clean-table-body');
+    const cbody = $id('clean-table-body');
     cbody.classList.toggle('editing', editClean);
     const cwrap = cbody.closest('.table-wrap'); if (cwrap) cwrap.classList.toggle('editing', editClean);
     setEditBar('clean', editClean);
+    const filtering = cvMode === 'file' && cvFilter === 'needs';
+    let list = cleanRows.map((r, i) => [r, i]);
+    if (filtering) list = list.filter(x => x[0]._needs);
+    const CAP = 400, total = list.length;
+    list = list.slice(0, CAP);
+    const note = $id('cv-table-note');
+    if (note) note.textContent = total > CAP
+      ? `Showing the first ${CAP} of ${total} rows — all ${cleanRows.length} go into Copy and Download.`
+      : (filtering ? `Showing the ${total} row${total === 1 ? ' that needs' : 's that need'} a look — Copy and Download include all ${cleanRows.length}.` : '');
+    if (!total){
+      cbody.innerHTML = `<tr><td colspan="9" class="cv-empty-row">${cleanRows.length ? 'Nothing needs a look.' : 'No rows yet.'}</td></tr>`;
+      return;
+    }
     if (editClean){
-      document.getElementById('clean-table-body').innerHTML = cleanRows.map((r,i) => `
+      cbody.innerHTML = list.map(([r, i]) => `
         <tr>
-          <td class="row-num">${i+1}</td>
-          <td class="srccol">${r._src || ''}</td>
-          <td>${cellInput('clean',i,'flyer_type_id',r.flyer_type_id)}</td>
-          <td>${cellInput('clean',i,'name',r.name,'strong')}</td>
-          <td>${cellInput('clean',i,'available_from',r.available_from)}</td>
-          <td>${cellInput('clean',i,'available_to',r.available_to)}</td>
-          <td>${cellInput('clean',i,'valid_from',r.valid_from)}</td>
-          <td>${cellInput('clean',i,'valid_to',r.valid_to)}</td>
+          <td class="row-num">${i + 1}</td>
+          <td class="srccol">${esc(r._src || '')}</td>
+          <td>${cellInput('clean', i, 'flyer_type_id', r.flyer_type_id)}</td>
+          <td>${cellInput('clean', i, 'name', r.name, 'strong')}</td>
+          <td>${cellInput('clean', i, 'available_from', r.available_from)}</td>
+          <td>${cellInput('clean', i, 'available_to', r.available_to)}</td>
+          <td>${cellInput('clean', i, 'valid_from', r.valid_from)}</td>
+          <td>${cellInput('clean', i, 'valid_to', r.valid_to)}</td>
           <td class="actcol"><button class="rowdel" title="Delete row" aria-label="Delete row"
               onclick="deleteRow('clean',${i})">&times;</button></td>
         </tr>`).join('');
       return;
     }
-    document.getElementById('clean-table-body').innerHTML = cleanRows.map((r,i) => {
-      const cell = (key) => {
-        const f = r._flags[key];
-        if (f === 'raw')      return `<td class="cell-raw" title="Couldn't read as a date — their original value kept">${r[key]}</td>`;
-        if (f === 'blank')    return `<td class="cell-missing" title="Empty in their file">empty</td>`;
-        if (f === 'unmapped') return `<td class="cell-missing" title="No column mapped">—</td>`;
-        if (f === 'shifted')  return `<td class="cell-shifted" title="Shifted by your ± offset">${r[key]}</td>`;
-        return `<td>${r[key]}</td>`;
+    cbody.innerHTML = list.map(([r, i]) => {
+      const fl = r._flags || {}, ord = r._order || {};
+      const cell = key => {
+        const f = fl[key], v = esc(r[key]), o = ord[key] ? ' cell-order' : '';
+        const ot = ord[key] ? ' — ends before it starts' : '';
+        if (f === 'raw')  return `<td class="cell-raw${o}" title="Couldn’t read this as a date — their value is kept so you can fix it">${v}</td>`;
+        if (!r[key])      return `<td class="cell-missing" title="${f === 'blank' ? 'Empty in their file' : 'Not set — choose a source in step 2'}">${f === 'blank' ? 'empty' : '—'}</td>`;
+        if (f === 'shifted') return `<td class="cell-shifted${o}" title="Shifted by your ± days${ot}">${v}</td>`;
+        if (f === 'derived') return `<td class="cell-derived${o}" title="Worked out from another date${ot}">${v}</td>`;
+        return `<td class="${o.trim()}"${ot ? ` title="${ot.slice(3)}"` : ''}>${v}</td>`;
       };
+      const issues = r._issues || [];
       return `<tr>
-        <td class="row-num">${i+1}</td>
-        <td class="srccol">${r._src}</td>
-        <td>${r.flyer_type_id}</td>
-        <td class="name-cell">${r._flags.name ? '<span class="cell-missing">empty</span>' : r.name}</td>
+        <td class="row-num"><span class="cv-dot${r._needs ? ' warn' : ''}" title="${esc(issues.length ? issues.join(' · ') : 'Ready')}"></span>${i + 1}</td>
+        <td class="srccol">${esc(r._src)}</td>
+        <td>${esc(r.flyer_type_id)}</td>
+        <td class="name-cell">${r.name ? esc(r.name) : '<span class="cell-missing">empty</span>'}</td>
         ${cell('available_from')}${cell('available_to')}${cell('valid_from')}${cell('valid_to')}
         <td class="actcol"></td>
       </tr>`;
     }).join('');
   }
+
+  /* ---------- saved retailer mappings ---------- */
+  const CV_TPL_KEY = 'merchantScheduleGenerator.converterMappings.v1';
+  function cvTplList(){ try { const v = JSON.parse(localStorage.getItem(CV_TPL_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch(e){ return []; } }
+  function cvTplStore(list){
+    try { localStorage.setItem(CV_TPL_KEY, JSON.stringify(list)); return true; }
+    catch(e){ showToast('Couldn’t save — this browser blocks local storage. Use Export instead.'); return false; }
+  }
+  function cvMapCols(map){
+    const out = [];
+    Object.keys(map).forEach(k => {
+      const m = map[k];
+      if (m.src === 'col' && m.col) out.push(m.col);
+      if (m.src === 'template') (m.template.match(/\{([^{}]+)\}/g) || []).forEach(t => {
+        const x = t.slice(1, -1).trim();
+        if (x !== '#' && !/^date$/i.test(x)) out.push(x);
+      });
+    });
+    return [...new Set(out)];
+  }
+  function cvFindTpl(headers){
+    const have = new Set(headers.map(norm));
+    let best = null;
+    cvTplList().forEach(t => {
+      if (!t || !t.map || !t.cols || !t.cols.length) return;
+      if (t.cols.every(c => have.has(norm(c))) && (!best || t.cols.length > best.cols.length)) best = t;
+    });
+    return best;
+  }
+  function cvApplyTpl(t, quiet){
+    const m = cvBlankMap();
+    let missing = 0;
+    Object.keys(m).forEach(k => {
+      if (t.map[k]) Object.assign(m[k], t.map[k]);
+      if (m[k].src === 'col'){
+        const h = cvHeaderFor(m[k].col);
+        if (h) m[k].col = h;
+        else { missing++; m[k].src = k === 'name' ? 'auto' : k === 'flyer_type_id' ? 'fixed' : 'blank'; }
+      }
+      m[k].off = parseInt(m[k].off, 10) || 0;
+    });
+    fmap = m; cvHow = {};
+    CV_FIELDS.forEach(f => { if (fmap[f.key].src !== 'blank') cvHow[f.key] = 'template'; });
+    cvTplName = t.name;
+    if (t.dateMode && t.dateMode !== dateMode){
+      dateMode = t.dateMode;
+      document.querySelectorAll('#date-mode button').forEach(b => b.classList.toggle('active', b.dataset.dm === dateMode));
+    }
+    cvFillDerived();
+    showToast(missing
+      ? `Applied ${t.name} — ${missing} of its columns aren’t in this file`
+      : (quiet ? `Recognised ${t.name} — your saved mapping is applied` : `Applied ${t.name}`));
+    if (!quiet){ cvRenderTplUI(); cvRefresh(true); }
+  }
+  function cvTplPick(name){
+    if (!name) return;
+    const t = cvTplList().find(x => x.name === name);
+    if (t) cvApplyTpl(t, false);
+  }
+  function cvShowSaveRow(on){
+    $id('cv-saverow').hidden = !on;
+    if (on){ const i = $id('cv-tpl-name'); i.value = cvTplName || ''; i.focus(); i.select(); }
+  }
+  function cvSaveTpl(){
+    const inp = $id('cv-tpl-name'), name = (inp.value || '').trim();
+    if (!name){ inp.focus(); showToast('Give it the retailer’s name'); return; }
+    const cols = cvMapCols(fmap);
+    if (!cols.length){ showToast('Map at least one of their columns first'); return; }
+    const list = cvTplList().filter(t => t.name.toLowerCase() !== name.toLowerCase());
+    list.unshift({ name, cols, map: JSON.parse(JSON.stringify(fmap)), dateMode, savedAt: new Date().toISOString() });
+    if (!cvTplStore(list)) return;
+    cvTplName = name;
+    CV_FIELDS.forEach(f => { if (cvHow[f.key] === 'user' || cvHow[f.key] === 'auto') cvHow[f.key] = 'template'; });
+    cvShowSaveRow(false);
+    cvRenderTplUI(); cvRefresh(true);
+    showToast(`Saved — ${name}’s next file will map itself`);
+  }
+  function cvDeleteTpl(name){
+    if (!confirm(`Delete the saved mapping for “${name}”?`)) return;
+    cvTplStore(cvTplList().filter(t => t.name !== name));
+    if (cvTplName === name) cvTplName = '';
+    cvRenderTplUI(); cvRenderAutoNote();
+    showToast('Deleted ' + name);
+  }
+  function cvRenderTplUI(){
+    const list = cvTplList();
+    const sel = $id('cv-tpl-sel');
+    sel.innerHTML = `<option value="">${list.length ? 'Saved retailers (' + list.length + ')' : 'No saved retailers yet'}</option>` +
+      list.map(t => `<option value="${esc(t.name)}"${t.name === cvTplName ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+    sel.disabled = !list.length;
+    $id('cv-tpl-list').innerHTML = list.length
+      ? list.map(t => `<div class="cv-tpl-item"><b>${esc(t.name)}</b><span>${esc(t.cols.join(' · '))}</span>
+          <button class="btn ghost-danger" data-name="${esc(t.name)}" onclick="cvDeleteTpl(this.dataset.name)">Delete</button></div>`).join('')
+      : '<div class="cv-tpl-empty">None yet. Map a retailer’s file, then hit <b>Save mapping</b>.</div>';
+  }
+  function cvExportTpl(){
+    const list = cvTplList();
+    if (!list.length){ showToast('No saved mappings to export yet'); return; }
+    const blob = new Blob([JSON.stringify({ kind:'converter-mappings', version:1, mappings:list }, null, 2)], { type:'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'retailer_mappings_' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast(list.length + ' mapping' + (list.length > 1 ? 's' : '') + ' exported');
+  }
+  function cvImportTpl(input){
+    const file = input.files[0]; input.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        const incoming = (Array.isArray(data) ? data : data.mappings || []).filter(t => t && t.name && t.map && Array.isArray(t.cols));
+        if (!incoming.length){ showToast('No mappings found in that file'); return; }
+        const names = new Set(incoming.map(t => t.name.toLowerCase()));
+        cvTplStore(incoming.concat(cvTplList().filter(t => !names.has(t.name.toLowerCase()))));
+        cvRenderTplUI();
+        showToast(incoming.length + ' mapping' + (incoming.length > 1 ? 's' : '') + ' imported');
+      } catch(e){ showToast('That isn’t a mappings file'); }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- first paint ---------- */
+  (function cvInit(){
+    $id('clean-year').placeholder = String(new Date().getFullYear());
+    cvRenderTplUI();
+    cvSteps();
+  })();
+
 
   /* ============================================================
      NAME PATTERN ENGINE
@@ -2779,15 +4030,18 @@
     document.getElementById('clean-results').scrollIntoView({ behavior:'smooth', block:'start' });
   }
 
-  /* ---------- input mode switch ---------- */
+  /* ---------- input mode switch: spreadsheet or calendar ---------- */
   function setCleanMode(mode, btn){
-    document.querySelectorAll('#clean-mode button').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('clean-file-side').style.display = mode === 'file' ? '' : 'none';
-    document.getElementById('col-map-section').style.display =
-      (mode === 'file' && cleanGrid.length) ? 'block' : 'none';
-    document.getElementById('clean-cal-side').style.display = mode === 'cal' ? '' : 'none';
-    document.getElementById('clean-results').style.display = 'none';
+    cvMode = mode;
+    document.querySelectorAll('#clean-mode .cv-src').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    $id('clean-file-side').style.display = mode === 'file' ? '' : 'none';
+    $id('clean-cal-side').style.display  = mode === 'cal'  ? '' : 'none';
+    $id('cv-chips').innerHTML = ''; $id('cv-stale').hidden = true; $id('cv-table-note').textContent = '';
+    cvFilter = 'all';
+    if (editClean) toggleEdit('clean');
+    editedClean = false;
+    if (mode === 'file' && cleanGrid.length) cvRefresh(true);
+    else $id('clean-results').style.display = 'none';
     if (mode === 'cal' && !calLegend.length){
       // seed the colours Tropicazoo uses, but leave every meaning blank on purpose
       addLegendRow('#E8D2A0',''); addLegendRow('#E23B3B',''); addLegendRow('#A8BFA0','');
@@ -2796,7 +4050,6 @@
       renderLegend(); renderCalendar();
     }
   }
-
 
   (function initCalMonths(){
     const f = document.getElementById('cal-from-month'), t = document.getElementById('cal-to-month');
